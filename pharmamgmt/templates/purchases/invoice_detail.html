@@ -86,8 +86,12 @@
                         <small class="invoice-detail-actual">(₹{{ invoice.invoice_total|floatformat:2 }})</small>
                     </div>
                     <div class="invoice-detail-summary-item">
-                        <div class="invoice-detail-summary-label">Amount Paid</div>
+                        <div class="invoice-detail-summary-label">Paid (incl. advance)</div>
                         <div class="invoice-detail-summary-value">₹{{ invoice.invoice_paid|floatformat:0 }}</div>
+                    </div>
+                    <div class="invoice-detail-summary-item">
+                        <div class="invoice-detail-summary-label">Purchase Debit Note Adjusted</div>
+                        <div class="invoice-detail-summary-value">₹{{ invoice.return_credit_adjusted|floatformat:2 }}</div>
                     </div>
                     <div class="invoice-detail-summary-item">
                         <div class="invoice-detail-summary-label">Balance Due</div>
@@ -97,13 +101,41 @@
                 <div class="payment-progress-container">
                     <div class="payment-progress-bar">
                         {% if invoice.invoice_total > 0 %}
-                        <div class="payment-progress-fill" data-percent="{{ invoice.invoice_paid|divide:invoice.invoice_total|multiply:100 }}">
-                            {{ invoice.invoice_paid|divide:invoice.invoice_total|multiply:100|floatformat:1 }}%
+                        <div class="payment-progress-fill" data-percent="{{ settled_percent }}">
+                            {{ settled_percent|floatformat:1 }}%
                         </div>
                         {% endif %}
                     </div>
                 </div>
             </div>
+
+            {% if return_credit_adjustments %}
+            <div class="invoice-detail-products-section">
+                <div class="invoice-detail-products-header">
+                    <h6><i class="fas fa-file-invoice-dollar"></i> Purchase Debit Note Adjustments</h6>
+                </div>
+                <div class="table-scroll">
+                    <table class="invoice-detail-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Purchase Return / Debit Note</th>
+                                <th>Amount Adjusted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for adjustment in return_credit_adjustments %}
+                            <tr>
+                                <td>{{ adjustment.adjustment_date|date:"d-m-Y" }}</td>
+                                <td>{{ adjustment.return_invoice.returninvoiceid }}</td>
+                                <td>₹{{ adjustment.amount|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endif %}
 
             <!-- Payment history -->
             <div class="invoice-detail-products-section">
@@ -144,11 +176,21 @@
                                     </div>
                                 </td>
                             </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="5" class="no-data">No payments recorded</td>
+                            {% endfor %}
+                            {% for adjustment in return_credit_adjustments %}
+                            <tr class="return-credit-payment-row">
+                                <td>{{ adjustment.adjustment_date|date:"Y-m-d" }}</td>
+                                <td>{{ adjustment.amount|currency }}</td>
+                                <td>Return Credit Adjustment</td>
+                                <td>{{ adjustment.return_invoice.returninvoiceid }}</td>
+                                <td>—</td>
                             </tr>
                             {% endfor %}
+                            {% if not payments and not return_credit_adjustments %}
+                            <tr>
+                                <td colspan="5" class="no-data">No payments or return-credit adjustments recorded</td>
+                            </tr>
+                            {% endif %}
                         </tbody>
                     </table>
                 </div>
@@ -344,13 +386,6 @@
                         <label for="transport_charges">Transport Charges:</label>
                         <input type="number" id="transport_charges" name="transport_charges" value="{{ invoice.transport_charges }}" step="0.01">
                     </div>
-                    <div class="form-group">
-                        <label for="initial_payment_mode">Initial Payment Mode:</label>
-                        <select id="initial_payment_mode" name="initial_payment_mode" required>
-                            <option value="cash" {% if invoice.invoice_paid > 0 or invoice.payment_status == 'paid' %}selected{% endif %}>Cash</option>
-                            <option value="credit" {% if invoice.invoice_paid <= 0 and invoice.payment_status != 'paid' %}selected{% endif %}>Credit</option>
-                        </select>
-                    </div>
                 </div>
 
                 <div class="edit-products-heading">
@@ -422,6 +457,77 @@
                         <span id="invoiceTotal" class="total-row-value">₹0.00</span>
                     </div>
                 </div>
+
+                <section id="editSettlementPanel"
+                         class="edit-settlement-panel"
+                         data-url="{% url 'get_supplier_return_credit' %}"
+                         data-existing-paid="{{ invoice.invoice_paid|floatformat:2 }}"
+                         data-existing-initial-cash="{{ edit_initial_cash_amount|floatformat:2 }}"
+                         data-existing-return-credit="{{ invoice.return_credit_adjusted|floatformat:2 }}"
+                         data-existing-advance="{{ edit_supplier_advance_applied|floatformat:2 }}">
+                    <h4 class="edit-settlement-title">Supplier Adjustments</h4>
+                    <p class="edit-settlement-note">Tick to use available credit or advance.</p>
+                    <div class="edit-settlement-grid">
+                        <div class="edit-settlement-card edit-settlement-card--credit">
+                            <label class="edit-settlement-check" for="editApplyReturnCredit">
+                                <input type="checkbox" name="apply_return_credit" id="editApplyReturnCredit" disabled>
+                                Use return credit
+                            </label>
+                            <div class="edit-settlement-values">
+                                <span>Existing <strong>₹<span id="editExistingReturnCredit">{{ invoice.return_credit_adjusted|floatformat:2 }}</span></strong></span>
+                                <span>Available <strong>₹<span id="editAvailableReturnCredit">0.00</span></strong></span>
+                                <span>Apply now <strong>₹<span id="editNewReturnCredit">0.00</span></strong></span>
+                                <span>Credit left <strong>₹<span id="editRemainingReturnCredit">0.00</span></strong></span>
+                            </div>
+                            <small id="editReturnCreditHint" class="edit-settlement-hint">Loading credit…</small>
+                        </div>
+                        <div class="edit-settlement-card edit-settlement-card--advance">
+                            <label class="edit-settlement-check" for="editApplySupplierAdvance">
+                                <input type="checkbox" name="apply_supplier_advance" id="editApplySupplierAdvance" disabled>
+                                Use advance
+                            </label>
+                            <div class="edit-settlement-values">
+                                <span>Existing <strong>₹<span id="editExistingAdvance">{{ edit_supplier_advance_applied|floatformat:2 }}</span></strong></span>
+                                <span>Available <strong>₹<span id="editAvailableSupplierAdvance">0.00</span></strong></span>
+                                <span>Apply now <strong>₹<span id="editNewSupplierAdvance">0.00</span></strong></span>
+                                <span>Advance left <strong>₹<span id="editRemainingSupplierAdvance">0.00</span></strong></span>
+                            </div>
+                            <small id="editSupplierAdvanceHint" class="edit-settlement-hint">Loading advance…</small>
+                        </div>
+                    </div>
+                    <div class="edit-settlement-summary">
+                        <div>
+                            <span>Balance after adjustments</span>
+                            <strong>₹<span id="editBalanceAfterAdjustments">0.00</span></strong>
+                        </div>
+                        <div>
+                            <span id="editPaymentSummaryLabel">Payment amount</span>
+                            <div class="edit-initial-payment-control">
+                                <div class="edit-payment-mode-buttons" role="group" aria-label="Initial payment mode">
+                                    <button type="button" class="edit-payment-mode-btn {% if edit_initial_cash_amount > 0 %}is-selected{% endif %}"
+                                            aria-pressed="{% if edit_initial_cash_amount > 0 %}true{% else %}false{% endif %}"
+                                            onclick="selectEditInvoicePaymentMode('cash', this)">Cash</button>
+                                    <button type="button" class="edit-payment-mode-btn {% if edit_initial_cash_amount <= 0 %}is-selected{% endif %}"
+                                            aria-pressed="{% if edit_initial_cash_amount <= 0 %}true{% else %}false{% endif %}"
+                                            onclick="selectEditInvoicePaymentMode('credit', this)">Credit (Pay later)</button>
+                                </div>
+                                <input type="hidden" id="initial_payment_mode" name="initial_payment_mode"
+                                       value="{% if edit_initial_cash_amount > 0 %}cash{% else %}credit{% endif %}">
+                                <label for="editInitialCashSummary">Amount</label>
+                                <input type="number" id="editInitialCashSummary" name="initial_payment_amount"
+                                       min="0" step="0.01" value="0.00" readonly aria-label="Initial payment amount">
+                                <small id="editPaymentModeHint">Cash amount is calculated after adjustments.</small>
+                            </div>
+                        </div>
+                        <small id="editSettlementWarning" class="edit-settlement-warning" hidden>
+                            Existing payments exceed invoice total.
+                        </small>
+                    </div>
+                    <p class="edit-settlement-note edit-settlement-ledger-note">
+                        Supplier ledger: Purchase is <strong>Credit</strong>; payment, purchase return and supplier advance are <strong>Debit</strong>.
+                        Applying existing return credit or advance does not create a duplicate ledger entry.
+                    </p>
+                </section>
 
                 <div class="modal-footer">
                     <button type="button" onclick="closeEditInvoiceModal()" class="btn btn-secondary">Cancel</button>
@@ -509,10 +615,13 @@ function escapeHtml(str) {
 /* ------------------------------------------------------------------
    Edit invoice modal
 ------------------------------------------------------------------ */
+let editSettlementRequest = 0;
+
 function openEditInvoiceModal() {
     document.getElementById('editInvoiceModal').classList.add('is-open');
     document.body.classList.add('modal-open');
     loadExistingProducts();
+    loadEditSupplierSettlement();
 
     document.getElementById('editWholeDiscountAmount').value =
         '{{ edit_whole_discount|floatformat:2 }}';
@@ -523,6 +632,149 @@ function openEditInvoiceModal() {
         transportInput.addEventListener('input', updateInvoiceTotal);
         transportInput.dataset.listenerAdded = '1';
     }
+}
+
+function updateEditSettlementSummary(invoiceTotal) {
+    const panel = document.getElementById('editSettlementPanel');
+    if (!panel) return;
+
+    const data = panel.dataset;
+    const existingPaid = Number(data.existingPaid) || 0;
+    const existingInitialCash = Number(data.existingInitialCash) || 0;
+    const existingReturnCredit = Number(data.existingReturnCredit) || 0;
+    const otherExistingPayments = Math.max(0, existingPaid - existingInitialCash);
+    const availableReturnCredit = Number(
+        document.getElementById('editAvailableReturnCredit')?.textContent || '0'
+    ) || 0;
+    const availableAdvance = Number(
+        document.getElementById('editAvailableSupplierAdvance')?.textContent || '0'
+    ) || 0;
+    const dueBeforeNewAdjustments =
+        invoiceTotal - otherExistingPayments - existingReturnCredit;
+    const isOverSettled = dueBeforeNewAdjustments < -0.01;
+    const returnCheckbox = document.getElementById('editApplyReturnCredit');
+    const newReturnCredit = !isOverSettled && returnCheckbox?.checked
+        ? Math.min(availableReturnCredit, Math.max(0, dueBeforeNewAdjustments))
+        : 0;
+    const dueAfterReturnCredit = Math.max(
+        0,
+        dueBeforeNewAdjustments - newReturnCredit
+    );
+    const advanceCheckbox = document.getElementById('editApplySupplierAdvance');
+    const newAdvance = !isOverSettled && advanceCheckbox?.checked
+        ? Math.min(availableAdvance, dueAfterReturnCredit)
+        : 0;
+    const remainingBalance = Math.max(0, dueAfterReturnCredit - newAdvance);
+    const initialPaymentMode =
+        document.getElementById('initial_payment_mode')?.value?.toLowerCase();
+    const initialCashAmount = initialPaymentMode === 'cash' ? remainingBalance : 0;
+    const paymentAmount = document.getElementById('editInitialCashSummary');
+    if (paymentAmount) paymentAmount.value = initialCashAmount.toFixed(2);
+
+    document.getElementById('editNewReturnCredit').textContent =
+        newReturnCredit.toFixed(2);
+    document.getElementById('editRemainingReturnCredit').textContent =
+        Math.max(0, availableReturnCredit - newReturnCredit).toFixed(2);
+    document.getElementById('editNewSupplierAdvance').textContent =
+        newAdvance.toFixed(2);
+    document.getElementById('editRemainingSupplierAdvance').textContent =
+        Math.max(0, availableAdvance - newAdvance).toFixed(2);
+    document.getElementById('editBalanceAfterAdjustments').textContent =
+        remainingBalance.toFixed(2);
+    document.getElementById('editPaymentSummaryLabel').textContent =
+        initialPaymentMode === 'cash'
+            ? 'Cash payment amount'
+            : 'Credit (Pay later)';
+    document.getElementById('editPaymentModeHint').textContent =
+        initialPaymentMode === 'cash'
+            ? 'Cash amount due after return credit and advance.'
+            : 'No payment recorded now; remaining balance stays on credit.';
+    document.getElementById('editSettlementWarning').hidden = !isOverSettled;
+}
+
+function selectEditInvoicePaymentMode(mode, selectedButton) {
+    const paymentMode = document.getElementById('initial_payment_mode');
+    if (!paymentMode) return;
+    paymentMode.value = mode;
+    document.querySelectorAll('.edit-payment-mode-btn').forEach(button => {
+        const selected = button === selectedButton;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    paymentMode.dispatchEvent(new Event('change', {bubbles: true}));
+    updateEditSettlementSummary(currentEditInvoiceTotal());
+}
+
+async function loadEditSupplierSettlement() {
+    const panel = document.getElementById('editSettlementPanel');
+    const supplierSelect = document.getElementById('supplierid');
+    const returnCheckbox = document.getElementById('editApplyReturnCredit');
+    const advanceCheckbox = document.getElementById('editApplySupplierAdvance');
+    const returnAvailable = document.getElementById('editAvailableReturnCredit');
+    const advanceAvailable = document.getElementById('editAvailableSupplierAdvance');
+    const returnHint = document.getElementById('editReturnCreditHint');
+    const advanceHint = document.getElementById('editSupplierAdvanceHint');
+    if (!panel || !supplierSelect || !returnCheckbox || !advanceCheckbox) return;
+
+    const requestId = ++editSettlementRequest;
+    const supplierId = supplierSelect.value;
+    returnCheckbox.checked = false;
+    advanceCheckbox.checked = false;
+    returnCheckbox.disabled = true;
+    advanceCheckbox.disabled = true;
+    returnAvailable.textContent = '0.00';
+    advanceAvailable.textContent = '0.00';
+    returnHint.textContent = 'Loading credit…';
+    advanceHint.textContent = 'Loading advance…';
+    updateEditSettlementSummary(currentEditInvoiceTotal());
+
+    if (!supplierId) {
+        returnHint.textContent = 'Select supplier';
+        advanceHint.textContent = 'Select supplier';
+        return;
+    }
+
+    const url = new URL(panel.dataset.url, window.location.origin);
+    url.searchParams.set('supplier_id', supplierId);
+    try {
+        const response = await fetch(url, {
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        });
+        const data = await response.json();
+        if (requestId !== editSettlementRequest || supplierSelect.value !== supplierId) return;
+        if (!response.ok) {
+            throw new Error(data.error || 'Unable to load supplier adjustments.');
+        }
+
+        const returnAmount = Number(data.available_return_credit);
+        const advanceAmount = Number(data.available_supplier_advance);
+        if (!Number.isFinite(returnAmount) || returnAmount < 0 ||
+            !Number.isFinite(advanceAmount) || advanceAmount < 0) {
+            throw new Error('Supplier adjustment balance response was invalid.');
+        }
+        returnAvailable.textContent = returnAmount.toFixed(2);
+        advanceAvailable.textContent = advanceAmount.toFixed(2);
+        returnCheckbox.disabled = returnAmount <= 0;
+        advanceCheckbox.disabled = advanceAmount <= 0;
+        returnHint.textContent = returnAmount > 0
+            ? 'Tick to apply credit.'
+            : 'No return credit available.';
+        advanceHint.textContent = advanceAmount > 0
+            ? 'Tick to apply advance.'
+            : 'No advance available.';
+        updateEditSettlementSummary(currentEditInvoiceTotal());
+    } catch (error) {
+        if (requestId !== editSettlementRequest) return;
+        returnHint.textContent = error.message || 'Unable to load return credit.';
+        advanceHint.textContent = error.message || 'Unable to load supplier advance.';
+    }
+}
+
+function currentEditInvoiceTotal() {
+    const total = document.getElementById('invoiceTotal');
+    if (!total) return 0;
+    const match = total.textContent.match(/₹\s*([\d,]+(?:\.\d+)?)/);
+    return match ? Number(match[1].replace(/,/g, '')) || 0 : 0;
 }
 
 function closeEditInvoiceModal() {
@@ -709,6 +961,7 @@ function updateInvoiceTotal() {
     } else {
         invoiceTotalElement.innerHTML = `₹${roundedTotal} <small class="total-sub">(₹${rawTotal.toFixed(2)})</small>`;
     }
+    updateEditSettlementSummary(roundedTotal);
 }
 
 /* ------------------------------------------------------------------
@@ -876,12 +1129,32 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const editForm = document.getElementById('editInvoiceForm');
+    const settlementReturnCheckbox = document.getElementById('editApplyReturnCredit');
+    const settlementAdvanceCheckbox = document.getElementById('editApplySupplierAdvance');
+    const initialPaymentMode = document.getElementById('initial_payment_mode');
+    const settlementSupplier = document.getElementById('supplierid');
+    [settlementReturnCheckbox, settlementAdvanceCheckbox, initialPaymentMode].forEach(control => {
+        if (control) {
+            control.addEventListener('change', function () {
+                updateEditSettlementSummary(currentEditInvoiceTotal());
+            });
+        }
+    });
+    if (settlementSupplier) {
+        settlementSupplier.addEventListener('change', loadEditSupplierSettlement);
+    }
+
     if (editForm) {
         editForm.addEventListener('submit', function (e) {
             e.preventDefault();
         if (!invoiceProductsLoaded) {
             const status = document.getElementById('productLoadStatus');
             if (status) status.textContent = 'Please wait until all invoice products finish loading.';
+            return;
+        }
+        updateEditSettlementSummary(currentEditInvoiceTotal());
+        if (!document.getElementById('editSettlementWarning').hidden) {
+            alert('Invoice total cannot be less than existing payments and return credit already applied.');
             return;
         }
 

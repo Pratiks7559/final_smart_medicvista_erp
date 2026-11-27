@@ -46,6 +46,11 @@
                                 <div class="profile-error-message">{{ form.username.errors }}</div>
                             {% endif %}
                         </div>
+                        {% elif user %}
+                        <div class="profile-field-group">
+                            <label for="profile-username" class="profile-field-label">Username</label>
+                            <input type="text" value="{{ profile_username }}" class="form-control" id="profile-username" readonly>
+                        </div>
                         {% endif %}
                         
                         <div class="profile-field-group">
@@ -84,9 +89,11 @@
                                 <div class="profile-field-group">
                                     <label for="{{ form.user_type.id_for_label }}" class="profile-field-label">User Type</label>
                                     <select name="user_type" class="form-control" id="{{ form.user_type.id_for_label }}">
+                                        <option value="">Select user type (optional)</option>
                                         <option value="admin" {% if form.user_type.value == 'admin' or user.user_type == 'admin' %}selected{% endif %}>Admin</option>
                                         <option value="manager" {% if form.user_type.value == 'manager' or user.user_type == 'manager' %}selected{% endif %}>Manager</option>
                                         <option value="staff" {% if form.user_type.value == 'staff' or user.user_type == 'staff' %}selected{% endif %}>Staff</option>
+                                        <option value="customer" {% if form.user_type.value == 'customer' or user.user_type == 'customer' %}selected{% endif %}>Customer</option>
                                     </select>
                                     {% if form.user_type.errors %}
                                         <div class="profile-error-message">{{ form.user_type.errors }}</div>
@@ -167,10 +174,6 @@ function previewProfileImage(event) {
 }
 </script>
 {% endblock %}
-
-
-
-
 
 
 

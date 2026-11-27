@@ -27,7 +27,7 @@
 .purchase2-filter-btn:hover{transform:translateY(-1px);box-shadow:var(--sh-sm)}
 
 /* STATS */
-.purchase2-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:.875rem}
+.purchase2-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin-bottom:.875rem}
 .purchase2-stat-card{background:var(--card);border-radius:var(--rs);padding:.875rem 1rem;box-shadow:var(--sh-sm);border:1px solid var(--border);border-left:4px solid var(--stat-color);transition:transform .2s}
 .purchase2-stat-card:hover{transform:translateY(-3px);box-shadow:var(--sh-md)}
 .purchase2-stat-purchases{--stat-color:#db2777}

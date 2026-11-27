@@ -6,6 +6,7 @@ from django.db import models
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from .models import (
     InvoicePaid, InvoiceMaster, SalesInvoiceMaster, SalesInvoicePaid,
+    ReturnCreditAdjustment,
     SupplierChallanMaster, PurchaseMaster, SalesMaster,
     SupplierAdvance, CustomerAdvance, AdvanceLedger
 )
@@ -78,10 +79,10 @@ def update_invoice_payment_status_on_save(sender, instance, **kwargs):
         total=models.Sum('payment_amount')
     )['total'] or 0
     invoice.invoice_paid = total_paid
-    balance = invoice.invoice_total - invoice.invoice_paid
+    balance = invoice.balance_due
     if balance <= 0.01:
         invoice.payment_status = 'paid'
-    elif invoice.invoice_paid > 0:
+    elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
         invoice.payment_status = 'partial'
     else:
         invoice.payment_status = 'pending'
@@ -95,14 +96,42 @@ def update_invoice_payment_status_on_delete(sender, instance, **kwargs):
         total=models.Sum('payment_amount')
     )['total'] or 0
     invoice.invoice_paid = total_paid
-    balance = invoice.invoice_total - invoice.invoice_paid
+    balance = invoice.balance_due
     if balance <= 0.01:
         invoice.payment_status = 'paid'
-    elif invoice.invoice_paid > 0:
+    elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
         invoice.payment_status = 'partial'
     else:
         invoice.payment_status = 'pending'
     invoice.save()
+
+
+@receiver(post_save, sender=ReturnCreditAdjustment)
+def update_invoice_status_on_return_credit_save(sender, instance, **kwargs):
+    invoice = instance.purchase_invoice
+    balance = invoice.balance_due
+    if balance <= 0.01:
+        invoice.payment_status = 'paid'
+    elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
+        invoice.payment_status = 'partial'
+    else:
+        invoice.payment_status = 'pending'
+    invoice.save(update_fields=['payment_status'])
+
+
+@receiver(post_delete, sender=ReturnCreditAdjustment)
+def update_invoice_status_on_return_credit_delete(sender, instance, **kwargs):
+    invoice = instance.purchase_invoice
+    if not InvoiceMaster.objects.filter(pk=invoice.pk).exists():
+        return
+    balance = invoice.balance_due
+    if balance <= 0.01:
+        invoice.payment_status = 'paid'
+    elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
+        invoice.payment_status = 'partial'
+    else:
+        invoice.payment_status = 'pending'
+    invoice.save(update_fields=['payment_status'])
 
 
 # ---------------------------------------------------------------------------

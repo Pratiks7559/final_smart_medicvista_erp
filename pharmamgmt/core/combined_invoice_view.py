@@ -6,7 +6,17 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.db import transaction
 from django.db.models import Sum, Q
-from .models import ProductMaster, SupplierMaster, PurchaseMaster, SaleRateMaster, InvoiceMaster, SalesMaster, Challan1, SupplierChallanMaster, SupplierChallanMaster2, InvoicePaid, AdvanceLedger, SupplierAdvance
+from django.views.decorators.http import require_GET
+from .models import (
+    ProductMaster, SupplierMaster, CustomerMaster, PurchaseMaster, SaleRateMaster, InvoiceMaster,
+    SalesMaster, Challan1, SupplierChallanMaster, SupplierChallanMaster2,
+    InvoicePaid, AdvanceLedger, SupplierAdvance, ReturnInvoiceMaster,
+    PurchaseReturnInvoicePaid, ReturnCreditAdjustment,
+)
+from .customer_settlement import (
+    customer_available_advance,
+    customer_return_credit_balances,
+)
 from .forms import InvoiceForm
 from .stock_manager import StockManager
 import logging
@@ -67,20 +77,29 @@ def _normalize_purchase_expiry(value):
     return f'{month:02d}-{year:04d}'
 
 
-def _record_initial_supplier_payment(invoice, payment_mode):
+def _record_initial_supplier_payment(invoice, payment_mode, return_credit_adjusted=Decimal('0.00')):
     payment_mode = str(payment_mode or '').strip().lower()
     if payment_mode == 'credit':
         return Decimal('0.00'), Decimal('0.00')
     if payment_mode != 'cash':
         raise ValueError('Initial supplier payment mode must be Cash or Credit.')
 
-    amount = max(
+    invoice_total = max(
         Decimal('0'), Decimal(str(invoice.invoice_total or 0))
     ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    credit_adjusted = min(
+        invoice_total,
+        max(Decimal('0'), Decimal(str(return_credit_adjusted or 0))),
+    ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    amount = max(
+        Decimal('0'),
+        invoice_total
+        - credit_adjusted
+        - Decimal(str(invoice.invoice_paid or 0)),
+    )
     invoice_balance = max(
         Decimal('0'),
-        Decimal(str(invoice.invoice_total or 0))
-        - Decimal(str(invoice.invoice_paid or 0)),
+        invoice_total - Decimal(str(invoice.invoice_paid or 0)),
     )
     applied_amount = min(amount, invoice_balance)
     excess_amount = amount - applied_amount
@@ -98,8 +117,9 @@ def _record_initial_supplier_payment(invoice, payment_mode):
         invoice.save(update_fields=['payment_status'])
 
     if excess_amount > 0:
-        SupplierAdvance.objects.create(
+        advance = SupplierAdvance.objects.create(
             supplier=invoice.supplierid,
+            origin_invoice=invoice,
             amount=float(excess_amount),
             payment_date=invoice.invoice_date,
             payment_mode='cash',
@@ -114,9 +134,140 @@ def _record_initial_supplier_payment(invoice, payment_mode):
             entry_date=invoice.invoice_date,
             invoice_ref=invoice.invoice_no,
             narration=f'Advance paid with Invoice {invoice.invoice_no}',
+            supplier_advance=advance,
         )
 
     return applied_amount, excess_amount
+
+
+def _supplier_return_credit_balances(supplier, lock=False):
+    """Return each purchase return's remaining refundable/adjustable credit."""
+    returns = ReturnInvoiceMaster.objects.filter(
+        returnsupplierid=supplier,
+        credit_note_issued=True,
+    ).order_by('returninvoice_date', 'returninvoiceid')
+    if lock:
+        returns = returns.select_for_update()
+    return_invoices = list(returns)
+    if not return_invoices:
+        return []
+
+    return_ids = [return_invoice.pk for return_invoice in return_invoices]
+    allocated = dict(
+        ReturnCreditAdjustment.objects.filter(
+            return_invoice_id__in=return_ids
+        ).values_list('return_invoice_id').annotate(total=Sum('amount'))
+    )
+    refunded = dict(
+        PurchaseReturnInvoicePaid.objects.filter(
+            pr_ip_returninvoiceid_id__in=return_ids
+        ).values_list('pr_ip_returninvoiceid_id').annotate(total=Sum('pr_payment_amount'))
+    )
+
+    balances = []
+    for return_invoice in return_invoices:
+        total = Decimal(str(return_invoice.returninvoice_total or 0))
+        recorded_refunds = Decimal(str(refunded.get(return_invoice.pk) or 0))
+        legacy_paid = Decimal(str(return_invoice.returninvoice_paid or 0))
+        already_refunded = min(total, max(recorded_refunds, legacy_paid))
+        already_adjusted = Decimal(str(allocated.get(return_invoice.pk) or 0))
+        available = max(Decimal('0.00'), total - already_refunded - already_adjusted)
+        if available > 0:
+            balances.append((return_invoice, available.quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )))
+    return balances
+
+
+def _apply_supplier_return_credit(invoice, credit_limit, return_credit_balances=None):
+    """Allocate available return credits FIFO without creating a cash payment."""
+    invoice_total = max(Decimal('0'), Decimal(str(invoice.invoice_total or 0)))
+    amount_to_apply = min(invoice_total, max(Decimal('0'), credit_limit))
+    remaining = amount_to_apply
+
+    if return_credit_balances is None:
+        return_credit_balances = _supplier_return_credit_balances(
+            invoice.supplierid, lock=True
+        )
+    for return_invoice, available in return_credit_balances:
+        if remaining <= 0:
+            break
+        amount = min(available, remaining).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+        if return_invoice.returnsupplierid_id != invoice.supplierid_id:
+            raise ValueError('Return credit and purchase invoice suppliers do not match.')
+        adjustment = ReturnCreditAdjustment.objects.select_for_update().filter(
+            purchase_invoice=invoice,
+            return_invoice=return_invoice,
+        ).first()
+        if adjustment:
+            adjustment.amount = float(
+                Decimal(str(adjustment.amount)) + amount
+            )
+            adjustment.save(update_fields=['amount'])
+        else:
+            ReturnCreditAdjustment.objects.create(
+                purchase_invoice=invoice,
+                return_invoice=return_invoice,
+                amount=float(amount),
+                adjustment_date=invoice.invoice_date,
+            )
+        remaining -= amount
+
+    applied = amount_to_apply - remaining
+    if applied != amount_to_apply:
+        raise ValueError('Available supplier return credit changed. Please reload and try again.')
+    return applied
+
+
+@login_required
+@require_GET
+def get_supplier_return_credit(request):
+    supplier_id = request.GET.get('supplier_id', '').strip()
+    if not supplier_id.isdigit():
+        return JsonResponse({'error': 'A valid supplier is required.'}, status=400)
+    try:
+        supplier = SupplierMaster.objects.get(supplierid=supplier_id)
+    except SupplierMaster.DoesNotExist:
+        return JsonResponse({'error': 'Supplier not found.'}, status=404)
+
+    available = sum(
+        (amount for _, amount in _supplier_return_credit_balances(supplier)),
+        Decimal('0.00'),
+    )
+    available_advance = Decimal(str(
+        SupplierAdvance.objects.filter(
+            supplier=supplier,
+            amount__gt=0,
+        ).aggregate(total=Sum('amount'))['total'] or 0
+    )).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    return JsonResponse({
+        'available_return_credit': f'{available:.2f}',
+        'available_supplier_advance': f'{Decimal(str(available_advance)):.2f}',
+    })
+
+
+@login_required
+@require_GET
+def get_customer_sales_adjustments(request):
+    customer_id = request.GET.get('customer_id', '').strip()
+    if not customer_id.isdigit():
+        return JsonResponse({'error': 'A valid customer is required.'}, status=400)
+    try:
+        customer = CustomerMaster.objects.get(customerid=customer_id)
+    except CustomerMaster.DoesNotExist:
+        return JsonResponse({'error': 'Customer not found.'}, status=404)
+
+    return_credit = sum(
+        (amount for _, amount in customer_return_credit_balances(customer)),
+        Decimal('0.00'),
+    )
+    advance = customer_available_advance(customer)
+    return JsonResponse({
+        'available_return_credit': f'{return_credit:.2f}',
+        'available_customer_advance': f'{advance:.2f}',
+    })
 
 
 @login_required
@@ -168,6 +319,8 @@ def add_invoice_with_products(request):
             if payment_mode not in {'cash', 'credit'}:
                 messages.error(request, 'Select Cash or Credit as the payment mode.')
                 return redirect('add_invoice_with_products')
+            apply_return_credit = request.POST.get('apply_return_credit') == 'on'
+            apply_supplier_advance = request.POST.get('apply_supplier_advance') == 'on'
             
             # Process products data from JavaScript
             products_data = request.POST.get('products_data', '')
@@ -485,13 +638,57 @@ def add_invoice_with_products(request):
                     for error in errors[:3]:
                         logger.warning(error)
 
+                return_credit_applied = Decimal('0.00')
+                if apply_return_credit:
+                    return_credit_balances = _supplier_return_credit_balances(
+                        invoice.supplierid, lock=True
+                    )
+                    available_return_credit = sum(
+                        (amount for _, amount in return_credit_balances),
+                        Decimal('0.00'),
+                    )
+                    if available_return_credit <= 0:
+                        raise ValueError(
+                            'This supplier has no unadjusted Purchase Return Debit Note.'
+                        )
+                    return_credit_applied = _apply_supplier_return_credit(
+                        invoice,
+                        available_return_credit,
+                        return_credit_balances,
+                    )
+
+                advance_msg = ''
+                if apply_supplier_advance:
+                    available_advance = Decimal(str(
+                        SupplierAdvance.objects.filter(
+                            supplier=invoice.supplierid,
+                            amount__gt=0,
+                        ).aggregate(total=Sum('amount'))['total'] or 0
+                    )).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                    if available_advance <= 0:
+                        raise ValueError(
+                            'This supplier has no available advance to adjust.'
+                        )
+                    advance_limit = min(
+                        Decimal(str(available_advance)),
+                        max(
+                            Decimal('0.00'),
+                            Decimal(str(invoice.invoice_total or 0))
+                            - Decimal(str(invoice.invoice_paid or 0))
+                            - Decimal(str(invoice.return_credit_adjusted or 0)),
+                        ),
+                    )
+                    if advance_limit > 0:
+                        advance_msg = _auto_adjust_advance(invoice, advance_limit)
+
                 applied_payment, excess_payment = _record_initial_supplier_payment(
                     invoice,
                     payment_mode,
+                    return_credit_applied,
                 )
 
                 # Credit must remain unpaid; Cash already pays the full invoice.
-                adv_msg = ''
+                adv_msg = advance_msg
 
                 # Success message based on whether products were added
                 if products_added > 0:
@@ -503,6 +700,8 @@ def add_invoice_with_products(request):
                     success_msg += f" {adv_msg}"
                 if applied_payment > 0:
                     success_msg += f" Rs.{applied_payment} {payment_mode} payment recorded."
+                if return_credit_applied > 0:
+                    success_msg += f" Rs.{return_credit_applied} Purchase Return Debit Note adjusted."
                 if excess_payment > 0:
                     success_msg += f" Rs.{excess_payment} recorded as supplier advance."
 
@@ -544,7 +743,6 @@ def add_invoice_with_products(request):
         'invoice_form': invoice_form,
         'suppliers': suppliers,
         'products': products,
-                'current_fy': current_fy,
         'current_fy': current_fy,
         'title': 'Add Invoice with Products'
     }
@@ -552,37 +750,62 @@ def add_invoice_with_products(request):
 
 
 
-def _auto_adjust_advance(invoice):
+def _auto_adjust_advance(invoice, advance_limit=None):
     """Auto-adjust supplier advance against a newly created invoice.
     Returns a message string if advance was used, else empty string."""
     supplier = invoice.supplierid
     inv_total = Decimal(str(invoice.invoice_total or 0))
     inv_paid = Decimal(str(invoice.invoice_paid or 0))
-    inv_balance = inv_total - inv_paid
+    inv_balance = max(
+        Decimal('0'),
+        inv_total - inv_paid - Decimal(str(invoice.return_credit_adjusted or 0)),
+    )
 
     if inv_balance <= 0:
         return ''
 
-    advance_qs = list(SupplierAdvance.objects.filter(supplier=supplier, amount__gt=0).order_by('payment_date'))
-    if not advance_qs:
-        return ''
-
     advance_used = Decimal('0')
+    expected_to_apply = (
+        min(inv_balance, max(Decimal('0'), Decimal(str(advance_limit))))
+        if advance_limit is not None
+        else None
+    )
     today = date.today()
 
     with transaction.atomic():
+        advance_qs = list(
+            SupplierAdvance.objects.select_for_update().filter(
+                supplier=supplier,
+                amount__gt=0,
+            ).order_by('payment_date', 'advance_id')
+        )
+        if not advance_qs:
+            if advance_limit is not None and Decimal(str(advance_limit)) > 0:
+                raise ValueError(
+                    'Supplier advance balance changed. Please reload and try again.'
+                )
+            return ''
+        remaining_to_apply = min(
+            inv_balance,
+            max(Decimal('0'), Decimal(str(advance_limit))).quantize(
+                Decimal('0.01'), rounding=ROUND_HALF_UP
+            )
+            if advance_limit is not None
+            else inv_balance,
+        )
         for adv in advance_qs:
-            if inv_balance <= 0:
+            if inv_balance <= 0 or remaining_to_apply <= 0:
                 break
             adv_amount = Decimal(str(adv.amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-            apply_adv = min(adv_amount, inv_balance)
+            apply_adv = min(adv_amount, inv_balance, remaining_to_apply)
 
-            InvoicePaid.objects.create(
+            payment = InvoicePaid.objects.create(
                 ip_invoiceid=invoice,
                 payment_date=today,
                 payment_amount=float(apply_adv),
-                payment_mode=adv.payment_mode,
-                payment_ref_no=adv.reference_no
+                payment_mode='Supplier Advance',
+                payment_ref_no=adv.reference_no,
+                supplier_advance=adv,
             )
             AdvanceLedger.objects.create(
                 party_type='supplier',
@@ -591,14 +814,22 @@ def _auto_adjust_advance(invoice):
                 amount=float(apply_adv),
                 entry_date=today,
                 invoice_ref=invoice.invoice_no,
-                narration=f'Advance adjusted against Invoice {invoice.invoice_no}'
+                narration=f'Advance adjusted against Invoice {invoice.invoice_no}',
+                supplier_advance=adv,
+                invoice_payment=payment,
             )
 
             inv_balance -= apply_adv
+            remaining_to_apply -= apply_adv
             inv_paid += apply_adv
             adv.amount = float(adv_amount - apply_adv)
             adv.save()
             advance_used += apply_adv
+
+        if expected_to_apply is not None and advance_used < expected_to_apply:
+            raise ValueError(
+                'Supplier advance balance changed. Please reload and try again.'
+            )
 
         if advance_used > 0:
             invoice.invoice_paid = float(inv_paid)

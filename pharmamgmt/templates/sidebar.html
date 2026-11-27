@@ -1,5 +1,5 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.0">
+<link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=3.0">
 <script src="{% static 'js/sidebar.js' %}?v=1.1"></script>
 <!-- Modern Sidebar -->
 <aside class="sidebar-container" id="sidebar">
@@ -247,6 +247,13 @@
                     </ul>
                 </li>
                 
+                <li class="nav-item">
+                    <a href="{% url 'data_visualization' %}" class="nav-link" style="text-decoration: none;">
+                        <i class="fas fa-chart-pie"></i>
+                        <span class="nav-text">Data Visualization</span>
+                    </a>
+                </li>
+
                 <!-- Enhanced Admin Menu (Conditional) -->
                 <!-- Retailer Report Requests -->
                 <li class="nav-item">

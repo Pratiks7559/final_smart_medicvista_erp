@@ -125,8 +125,41 @@
                                         <span>Transport Charges:</span>
                                         <span>₹<span id="transportChargesDisplay">0.00</span></span>
                                     </div>
+                                    <div class="sr-total-row">
+                                        <span>Total Tax:</span>
+                                        <span>₹<input type="number" name="total_tax" id="salesReturnTotalTaxAmount" value="0.00" min="0" step="0.01" data-user-edited="false" style="width:110px; border:1px solid #d1d5db; border-radius:5px; padding:2px 6px;" oninput="this.dataset.userEdited='true'; calculateGrandTotal()" /></span>
+                                    </div>
+                                    <div class="sr-total-row">
+                                        <span>Whole Discount:</span>
+                                        <span style="display:flex;align-items:center;gap:6px;">
+                                            <label style="font-size:0.82rem;"><input type="radio" name="whole_disc_type" value="flat" onchange="calculateGrandTotal()"> Flat ₹</label>
+                                            <label style="font-size:0.82rem;"><input type="radio" name="whole_disc_type" value="percentage" checked onchange="calculateGrandTotal()"> %</label>
+                                            <input type="number" id="salesReturnWholeDiscountAmount" value="0" min="0" step="0.01" style="width:90px; border:1px solid #d1d5db; border-radius:5px; padding:2px 6px;" oninput="calculateGrandTotal()">
+                                            <small style="color:#c62828;">− ₹<span id="salesReturnWholeDiscountDeducted">0.00</span></small>
+                                        </span>
+                                    </div>
                                     <div class="sr-grand-total">
                                         <strong class="sr-total-label">Grand Total: ₹<span id="grandTotal" class="sr-total-amount">0.00</span></strong>
+                                    </div>
+                                    <div class="sr-return-settlement">
+                                        <label for="amountRefunded">
+                                            <input type="checkbox" name="amount_refunded" id="amountRefunded">
+                                            Refund paid to customer (Debit in customer ledger)
+                                        </label>
+                                        <div id="amountRefundedSection" class="sr-refund-amount" hidden>
+                                            <label for="amountRefundedValue">Refund paid amount</label>
+                                            <input type="number" name="amount_refunded_value" id="amountRefundedValue" min="0.01" step="0.01" value="0" data-user-edited="false" disabled>
+                                            <small>Defaults to the return total; edit for a partial refund.</small>
+                                        </div>
+                                        <label for="createSalesCreditNote">
+                                            <input type="checkbox" name="create_credit_note" id="createSalesCreditNote" checked>
+                                            Create customer credit note (Credit in customer ledger)
+                                        </label>
+                                        <div class="sr-credit-note-summary">
+                                            Customer credit note (ledger Credit): ₹<strong id="salesCreditNoteAmount">0.00</strong>
+                                            <span>Credit available after refund: ₹<strong id="salesCreditAvailable">0.00</strong></span>
+                                        </div>
+                                        <small>Selecting one option will automatically deselect the other. Customer ledger: sales return credit note is a Credit; refund paid to the customer is a Debit.</small>
                                     </div>
                                 </div>
                             </div>
@@ -136,6 +169,10 @@
                 
                 <!-- Hidden field for products data -->
                 <input type="hidden" name="products_data" id="productsData">
+                <input type="hidden" name="whole_discount_amount" id="salesReturnWholeDiscountAmountHidden" value="0">
+                <input type="hidden" name="whole_discount_type" id="salesReturnWholeDiscountTypeHidden" value="percentage">
+                <input type="hidden" id="salesReturnTotalTaxHidden" value="0">
+                <input type="hidden" id="salesReturnSettlementTotal" value="0">
                 
                 <!-- Submit Button -->
                 <div class="sr-form-actions">
@@ -217,7 +254,13 @@ function addProductRow() {
         <td class="rate-cell"><input type="number" class="return-rate" step="0.01" placeholder="0.00" min="0" onchange="calculateRowTotal(${productRowCount})" required></td>
         <td class="qty-cell"><input type="number" class="return-quantity" step="0.01" placeholder="0" min="0.01" onchange="calculateRowTotal(${productRowCount})" required></td>
         <td class="qty-cell"><input type="number" class="return-free-qty" step="0.01" placeholder="0" min="0" value="0"></td>
-        <td class="discount-cell"><input type="number" class="discount" step="0.01" placeholder="0.00" min="0" onchange="calculateRowTotal(${productRowCount})" value="0"></td>
+        <td class="discount-cell">
+            <input type="number" class="discount" step="0.01" placeholder="0.00" min="0" onchange="calculateRowTotal(${productRowCount})" value="0">
+            <div style="display:flex;gap:6px;margin-top:4px;align-items:center;font-size:0.72rem;">
+                <span style="color:#475569; font-weight:600;">%</span>
+                <input type="hidden" name="sales_return_discount_type_${productRowCount}" class="discount-mode" value="percentage">
+            </div>
+        </td>
         <td class="gst-cell"><input type="number" class="cgst" step="0.01" placeholder="CGST%" min="0" max="100" onchange="calculateRowTotal(${productRowCount})" value="2.5"></td>
         <td class="gst-cell"><input type="number" class="sgst" step="0.01" placeholder="SGST%" min="0" max="100" onchange="calculateRowTotal(${productRowCount})" value="2.5"></td>
         <td class="reason-cell">
@@ -263,21 +306,22 @@ function calculateRowTotal(index) {
     calculationTimeout = setTimeout(() => {
         const row = document.getElementById(`productRow_${index}`);
         if (!row) return;
-        
+
         const rate = parseFloat(row.querySelector('.return-rate').value) || 0;
         const quantity = parseFloat(row.querySelector('.return-quantity').value) || 0;
         const discount = parseFloat(row.querySelector('.discount').value) || 0;
+        const discountMode = row.querySelector('.discount-mode:checked')?.value || 'percentage';
         const cgst = parseFloat(row.querySelector('.cgst').value) || 0;
         const sgst = parseFloat(row.querySelector('.sgst').value) || 0;
-        
+
         const baseAmount = rate * quantity;
-        const discountedAmount = baseAmount - discount;
+        const discountAmount = discountMode === 'flat' ? discount : (baseAmount * discount / 100);
+        const discountedAmount = baseAmount - discountAmount;
         const totalAmount = discountedAmount * (1 + ((cgst + sgst) / 100));
-        
+
         row.querySelector('.row-total').textContent = '₹' + totalAmount.toFixed(2);
         calculateGrandTotal();
-        
-        // Add visual feedback for completed rows
+
         if (rate > 0 && quantity > 0) {
             row.classList.add('table-success');
         } else {
@@ -289,33 +333,129 @@ function calculateRowTotal(index) {
 // Calculate grand total with round off
 function calculateGrandTotal() {
     let productsTotal = 0;
-    document.querySelectorAll('.row-total').forEach(span => {
-        const value = span.textContent.replace('₹', '');
-        productsTotal += parseFloat(value) || 0;
+    let totalDiscount = 0;
+    let taxableAmount = 0;
+    let totalTax = 0;
+
+    document.querySelectorAll('#productsTableBody tr').forEach(row => {
+        const rate = parseFloat(row.querySelector('.return-rate').value) || 0;
+        const quantity = parseFloat(row.querySelector('.return-quantity').value) || 0;
+        const discount = parseFloat(row.querySelector('.discount').value) || 0;
+        const discountMode = row.querySelector('.discount-mode:checked')?.value || 'percentage';
+        const cgst = parseFloat(row.querySelector('.cgst').value) || 0;
+        const sgst = parseFloat(row.querySelector('.sgst').value) || 0;
+
+        const baseAmount = rate * quantity;
+        const discountAmount = discountMode === 'flat' ? discount : (baseAmount * discount / 100);
+        const discountedAmount = baseAmount - discountAmount;
+        const rowTax = discountedAmount * ((cgst + sgst) / 100);
+        const rowTotal = discountedAmount + rowTax;
+
+        productsTotal += rowTotal;
+        totalDiscount += discountAmount;
+        taxableAmount += discountedAmount;
+        totalTax += rowTax;
     });
-    
-    // Get additional charges and transport charges
+
     const additionalCharges = parseFloat(document.getElementById('additionalCharges').value) || 0;
     const transportCharges = parseFloat(document.getElementById('transportCharges').value) || 0;
-    const rawTotal = productsTotal + additionalCharges + transportCharges;
-    
-    // Round off: 10.50 → 11, 10.49 → 10
-    const roundedTotal = Math.round(rawTotal);
-    const roundoffAmount = roundedTotal - rawTotal;
-    
-    // Update display
+    const wholeDiscountType = document.querySelector('input[name="whole_disc_type"]:checked')?.value || 'percentage';
+    const wholeDiscountInput = parseFloat(document.getElementById('salesReturnWholeDiscountAmount').value) || 0;
+    const wholeDiscountBase = productsTotal + additionalCharges + transportCharges;
+    let wholeDiscount = 0;
+    if (wholeDiscountInput > 0) {
+        wholeDiscount = wholeDiscountType === 'flat'
+            ? Math.min(wholeDiscountInput, wholeDiscountBase)
+            : Math.min((wholeDiscountBase * wholeDiscountInput) / 100, wholeDiscountBase);
+    }
+
+    const taxInput = document.getElementById('salesReturnTotalTaxAmount');
+    let effectiveTax = totalTax;
+    if (taxInput) {
+        if (taxInput.dataset.userEdited === 'true' && taxInput.value !== '') {
+            effectiveTax = parseFloat(taxInput.value) || 0;
+        } else {
+            taxInput.value = totalTax.toFixed(2);
+        }
+        taxInput.dataset.userEdited = taxInput.dataset.userEdited || 'false';
+    }
+
+    const adjustedRawTotal = taxableAmount + effectiveTax + additionalCharges + transportCharges - wholeDiscount;
+    const adjustedRoundedTotal = Math.round(adjustedRawTotal);
+    const adjustedRoundoffAmount = adjustedRoundedTotal - adjustedRawTotal;
+
     document.getElementById('productsTotal').textContent = productsTotal.toFixed(2);
     document.getElementById('additionalChargesDisplay').textContent = additionalCharges.toFixed(2);
     document.getElementById('transportChargesDisplay').textContent = transportCharges.toFixed(2);
-    
-    // Show rounded total with round-off info
-    let displayHtml = roundedTotal.toString();
-    if (Math.abs(roundoffAmount) > 0.001) {
-        const sign = roundoffAmount > 0 ? '+' : '-';
-        displayHtml += ` <small style="font-size:0.8em;color:#666;">(${rawTotal.toFixed(2)} ${sign} ${Math.abs(roundoffAmount).toFixed(2)})</small>`;
+    document.getElementById('salesReturnWholeDiscountDeducted').textContent = wholeDiscount.toFixed(2);
+    document.getElementById('salesReturnWholeDiscountAmountHidden').value = wholeDiscount.toFixed(2);
+    document.getElementById('salesReturnWholeDiscountTypeHidden').value = wholeDiscountType;
+    const taxHidden = document.getElementById('salesReturnTotalTaxHidden');
+    if (taxHidden) taxHidden.value = effectiveTax.toFixed(2);
+    const settlementTotal = document.getElementById('salesReturnSettlementTotal');
+    if (settlementTotal) settlementTotal.value = Math.max(0, adjustedRawTotal).toFixed(2);
+
+    let displayHtml = adjustedRoundedTotal.toString();
+    if (Math.abs(adjustedRoundoffAmount) > 0.001) {
+        const sign = adjustedRoundoffAmount > 0 ? '+' : '-';
+        displayHtml += ` <small style="font-size:0.8em;color:#666;">(${adjustedRawTotal.toFixed(2)} ${sign} ${Math.abs(adjustedRoundoffAmount).toFixed(2)})</small>`;
     }
     document.getElementById('grandTotal').innerHTML = displayHtml;
+    updateSalesReturnSettlement();
 }
+
+function updateSalesReturnSettlement() {
+    const total = Math.max(0, parseFloat(
+        document.getElementById('salesReturnSettlementTotal')?.value || '0'
+    ) || 0);
+    const refundSelected = document.getElementById('amountRefunded').checked;
+    const amountInput = document.getElementById('amountRefundedValue');
+    if (refundSelected && amountInput.dataset.userEdited !== 'true') {
+        amountInput.value = total.toFixed(2);
+    }
+    const refunded = refundSelected
+        ? Math.max(0, parseFloat(amountInput.value || '0') || 0)
+        : 0;
+    const creditNote = document.getElementById('createSalesCreditNote')?.checked;
+    const section = document.getElementById('amountRefundedSection');
+    const summary = document.querySelector('.sr-credit-note-summary');
+    if (section) section.hidden = !refundSelected;
+    if (amountInput) amountInput.disabled = !refundSelected;
+    if (summary) summary.hidden = !creditNote;
+    const remainingCredit = creditNote ? Math.max(0, total - refunded) : 0;
+    const availableCredit = remainingCredit;
+    document.getElementById('salesCreditNoteAmount').textContent = remainingCredit.toFixed(2);
+    document.getElementById('salesCreditAvailable').textContent = availableCredit.toFixed(2);
+}
+
+function syncSalesReturnSettlement(sourceId) {
+    const refunded = document.getElementById('amountRefunded');
+    const creditNote = document.getElementById('createSalesCreditNote');
+    const source = document.getElementById(sourceId);
+    if (sourceId === 'amountRefunded' && source.checked) {
+        creditNote.checked = false;
+    } else if (sourceId === 'createSalesCreditNote' && source.checked) {
+        refunded.checked = false;
+    } else if (!refunded.checked && !creditNote.checked) {
+        source.checked = true;
+    }
+    updateSalesReturnSettlement();
+}
+
+document.getElementById('amountRefunded').addEventListener('change', function() {
+    if (this.checked) {
+        document.getElementById('amountRefundedValue').dataset.userEdited = 'false';
+    }
+    syncSalesReturnSettlement('amountRefunded');
+});
+document.getElementById('createSalesCreditNote').addEventListener('change', function() {
+    syncSalesReturnSettlement('createSalesCreditNote');
+});
+document.getElementById('amountRefundedValue').addEventListener('input', function() {
+    this.dataset.userEdited = 'true';
+    updateSalesReturnSettlement();
+});
+syncSalesReturnSettlement('createSalesCreditNote');
 
 // This function is now handled by the change event listener above
 
@@ -370,8 +510,27 @@ function loadCustomerRateType(customerId) {
 // This will be handled in DOMContentLoaded event
 
 // Form submission
+let salesReturnSubmitting = false;
 document.getElementById('salesReturnForm').addEventListener('submit', function(e) {
     e.preventDefault();
+    if (salesReturnSubmitting) return false;
+
+    syncSalesReturnSettlement(
+        document.getElementById('amountRefunded').checked
+            ? 'amountRefunded'
+            : 'createSalesCreditNote'
+    );
+    calculateGrandTotal();
+
+    const refundAmountInput = document.getElementById('amountRefundedValue');
+    if (
+        document.getElementById('amountRefunded').checked
+        && (!refundAmountInput.value || parseFloat(refundAmountInput.value) <= 0)
+    ) {
+        alert('Enter the refund amount paid to the customer.');
+        refundAmountInput.focus();
+        return false;
+    }
     
     // Collect products data
     const productsData = [];
@@ -395,9 +554,50 @@ document.getElementById('salesReturnForm').addEventListener('submit', function(e
             });
         }
     });
-    
+
+    if (!document.getElementById('customerSelect').value) {
+        alert('Please select a customer.');
+        document.getElementById('customerSelect').focus();
+        return false;
+    }
+    if (!document.getElementById('return_date').value) {
+        alert('Please select a return date.');
+        document.getElementById('return_date').focus();
+        return false;
+    }
+    if (productsData.length === 0) {
+        alert('Please add at least one product to the sales return.');
+        return false;
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const productSelect = row.querySelector('.product-select');
+        if (!productSelect || !productSelect.value) continue;
+        const requiredFields = row.querySelectorAll('input[required]');
+        for (const field of requiredFields) {
+            if (!field.value.trim()) {
+                alert('Please fill all required fields for all selected products.');
+                field.focus();
+                return false;
+            }
+        }
+        const quantity = parseFloat(row.querySelector('.return-quantity')?.value || '0');
+        if (quantity <= 0) {
+            alert('Return quantity must be greater than 0.');
+            row.querySelector('.return-quantity')?.focus();
+            return false;
+        }
+    }
+
     document.getElementById('productsData').value = JSON.stringify(productsData);
-    this.submit();
+    const submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    }
+    salesReturnSubmitting = true;
+    HTMLFormElement.prototype.submit.call(this);
 });
 
 // Quick product search functionality
@@ -752,8 +952,6 @@ function selectBatch(batchNo, rowIndex, batchData) {
         
         row.querySelector('.return-rate').value = selectedRate;
         row.querySelector('.return-free-qty').value = batchData.free_qty || '0';
-        row.querySelector('.cgst').value = '2.5';
-        row.querySelector('.sgst').value = '2.5';
         
         // Show updated stock info
         const stockInfo = document.createElement('small');
@@ -1033,7 +1231,11 @@ document.addEventListener('keydown', function(e) {
         e.preventDefault();
         const form = document.getElementById('salesReturnForm');
         if (form) {
-            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            }
         }
     }
     
@@ -1105,9 +1307,7 @@ function fetchBatchDetails(productId, batchNo, rowIndex) {
                     }
                     
                     row.querySelector('.return-rate').value = selectedRate;
-        row.querySelector('.return-free-qty').value = batchData.free_qty || '0';
-                    row.querySelector('.cgst').value = '2.5';
-                    row.querySelector('.sgst').value = '2.5';
+                    row.querySelector('.return-free-qty').value = data.free_qty || '0';
                     
                     calculateRowTotal(rowIndex);
                     

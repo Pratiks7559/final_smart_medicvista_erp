@@ -57,7 +57,7 @@ def add_receipt(request):
                     })
                 
                 # Check if amount exceeds balance
-                balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+                balance = invoice.balance_due
                 if receipt_amount > balance + 0.01:  # Small tolerance for floating point
                     return JsonResponse({
                         'success': False,
@@ -128,7 +128,7 @@ def get_customer_invoices_api(request):
         
         invoice_list = []
         for invoice in invoices:
-            balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+            balance = invoice.balance_due
             if balance > 0.01:  # Only show invoices with outstanding balance
                 invoice_list.append({
                     'invoice_no': invoice.sales_invoice_no,

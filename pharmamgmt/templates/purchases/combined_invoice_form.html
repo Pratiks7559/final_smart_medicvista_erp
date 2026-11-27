@@ -127,7 +127,9 @@
                                 </table>
                             </div>
                             <div class="ci-total-section">
-                                <div class="ci-grand-total-display">
+                                <div class="ci-total-layout">
+                                    <div class="ci-total-right">
+                                        <div class="ci-grand-total-display">
                                     <table class="ci-total-summary-table" style="width:100%;max-width:420px;margin-left:auto;border-collapse:collapse;font-size:0.9rem;">
                                         <tr>
                                             <td style="padding:4px 12px;color:#555;">Subtotal (before discount):</td>
@@ -173,13 +175,51 @@
                                             <td style="padding:6px 12px;font-weight:700;font-size:1rem;color:#27ae60;">Invoice Total:</td>
                                             <td style="padding:6px 12px;text-align:right;font-weight:700;font-size:1rem;color:#27ae60;">₹<span id="invoiceTotal" class="ci-total-amount">0.00</span></td>
                                         </tr>
+                                    </table>
+                                    <div class="ci-adjustment-layout">
+                                        <div id="returnCreditAdjustmentRow" class="ci-adjustment-row ci-adjustment-row--credit" data-url="{% url 'get_supplier_return_credit' %}">
+                                            <div class="ci-adjustment-card">
+                                                <div class="ci-adjustment-head">
+                                                    <label for="applyReturnCredit" class="ci-adjustment-check">
+                                                        <input type="checkbox" name="apply_return_credit" id="applyReturnCredit" disabled>
+                                                        <span>Use return credit</span>
+                                                    </label>
+                                                    <span class="ci-adjustment-available">Available <strong>₹<span id="availableReturnCredit">0.00</span></strong></span>
+                                                </div>
+                                                <div class="ci-adjustment-metrics">
+                                                    <div><span>Apply</span><strong>₹<span id="returnCreditApplied">0.00</span></strong></div>
+                                                    <div><span>Credit left</span><strong>₹<span id="returnCreditRemaining">0.00</span></strong></div>
+                                                    <div><span>Balance</span><strong>₹<span id="invoiceBalanceAfterReturnCredit">0.00</span></strong></div>
+                                                </div>
+                                                <small id="returnCreditHint" class="ci-adjustment-hint">Select supplier</small>
+                                            </div>
+                                        </div>
+                                        <div id="supplierAdvanceAdjustmentRow" class="ci-adjustment-row ci-adjustment-row--advance">
+                                            <div class="ci-adjustment-card">
+                                                <div class="ci-adjustment-head">
+                                                    <label for="applySupplierAdvance" class="ci-adjustment-check">
+                                                        <input type="checkbox" name="apply_supplier_advance" id="applySupplierAdvance" disabled>
+                                                        <span>Use advance</span>
+                                                    </label>
+                                                    <span class="ci-adjustment-available">Available <strong>₹<span id="availableSupplierAdvance">0.00</span></strong></span>
+                                                </div>
+                                                <div class="ci-adjustment-metrics">
+                                                    <div><span>Apply</span><strong>₹<span id="supplierAdvanceApplied">0.00</span></strong></div>
+                                                    <div><span>Advance left</span><strong>₹<span id="supplierAdvanceRemaining">0.00</span></strong></div>
+                                                    <div><span>Balance</span><strong>₹<span id="invoiceBalanceAfterAdjustments">0.00</span></strong></div>
+                                                </div>
+                                                <small id="supplierAdvanceHint" class="ci-adjustment-hint">Select supplier</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <table class="ci-payment-summary-table">
                                         <tr class="ci-payment-row">
                                             <td colspan="2">
                                                 <div class="ci-payment-row-content">
-                                                    <strong>Payment:</strong>
+                                                    <strong>Cash / Bank Payment:</strong>
                                                     <div class="ci-initial-payment-controls">
                                                         <div class="ci-payment-mode-buttons" role="group" aria-label="Payment mode">
-                                                            <button type="button" class="ci-payment-mode-btn is-selected" aria-pressed="true" onclick="selectInitialPaymentMode('Credit', this)">Credit</button>
+                                                            <button type="button" class="ci-payment-mode-btn is-selected" aria-pressed="true" onclick="selectInitialPaymentMode('Credit', this)">Credit (Pay later)</button>
                                                             <button type="button" class="ci-payment-mode-btn" aria-pressed="false" onclick="selectInitialPaymentMode('Cash', this)">Cash</button>
                                                         </div>
                                                         <input type="hidden" name="initial_payment_mode" id="initialPaymentMode" value="Credit">
@@ -188,12 +228,18 @@
                                                         <small id="initialPaymentHint" class="ci-payment-hint">Credit invoice — no payment recorded.</small>
                                                     </div>
                                                 </div>
+                                                <small class="ci-ledger-impact-note">
+                                                    Supplier ledger: Purchase is <strong>Credit</strong>; payment, purchase return and supplier advance are <strong>Debit</strong>.
+                                                    Applying existing return credit or advance does not create a duplicate ledger entry.
+                                                </small>
                                             </td>
                                         </tr>
                                     </table>
                                     <button type="button" onclick="forceChallanTotalCalculation()" class="btn btn-sm btn-outline-primary ms-2" title="Recalculate Totals" style="margin-top:8px;">
                                         <i class="fas fa-calculator"></i> Recalculate
                                     </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1278,22 +1324,133 @@ function calculateInvoiceTotal() {
 function syncInitialPaymentAmount(total) {
     const paymentAmountInput = document.getElementById('initialPaymentAmount');
     const paymentMode = document.getElementById('initialPaymentMode')?.value?.toLowerCase();
+    const returnCreditApplied = updateReturnCreditSummary(total);
+    const advanceAvailable = parseFloat(document.getElementById('availableSupplierAdvance')?.textContent || '0') || 0;
+    const advanceCheckbox = document.getElementById('applySupplierAdvance');
+    const advanceApplied = advanceCheckbox?.checked
+        ? Math.min(Math.max(0, total - returnCreditApplied), advanceAvailable)
+        : 0;
+    const advanceRemaining = Math.max(0, advanceAvailable - advanceApplied);
+    const appliedNode = document.getElementById('supplierAdvanceApplied');
+    const remainingNode = document.getElementById('supplierAdvanceRemaining');
+    const balanceNode = document.getElementById('invoiceBalanceAfterAdjustments');
+    if (appliedNode) appliedNode.textContent = advanceApplied.toFixed(2);
+    if (remainingNode) remainingNode.textContent = advanceRemaining.toFixed(2);
+    const balanceAfterAdjustments = Math.max(0, total - returnCreditApplied - advanceApplied);
+    if (balanceNode) balanceNode.textContent = balanceAfterAdjustments.toFixed(2);
     if (paymentAmountInput) {
         paymentAmountInput.value = paymentMode === 'cash'
-            ? Math.max(0, total).toFixed(2)
+            ? balanceAfterAdjustments.toFixed(2)
             : '0.00';
         paymentAmountInput.readOnly = true;
     }
     const hint = document.getElementById('initialPaymentHint');
     if (hint) {
         hint.textContent = paymentMode === 'cash'
-            ? 'Cash invoice — full invoice total will be recorded as paid.'
-            : 'Credit invoice — no payment will be recorded.';
+            ? `Cash payment after adjustments: ₹${balanceAfterAdjustments.toFixed(2)}.`
+            : advanceApplied > 0
+                ? `Credit invoice — ₹${advanceApplied.toFixed(2)} supplier advance will be adjusted; no cash payment will be recorded.`
+                : 'Credit invoice — no cash payment will be recorded.';
+    }
+}
+
+function currentInvoiceTotal() {
+    const totalInput = document.querySelector('input[name*="invoice_total"]') ||
+                       document.querySelector('#id_invoice_total');
+    return parseFloat(totalInput?.value || '0') || 0;
+}
+
+function updateReturnCreditSummary(invoiceTotal) {
+    const available = parseFloat(document.getElementById('availableReturnCredit')?.textContent || '0') || 0;
+    const checkbox = document.getElementById('applyReturnCredit');
+    const applied = checkbox?.checked ? Math.min(Math.max(0, invoiceTotal), available) : 0;
+    const remaining = Math.max(0, available - applied);
+    const appliedNode = document.getElementById('returnCreditApplied');
+    const remainingNode = document.getElementById('returnCreditRemaining');
+    const balanceNode = document.getElementById('invoiceBalanceAfterReturnCredit');
+    if (appliedNode) appliedNode.textContent = applied.toFixed(2);
+    if (remainingNode) remainingNode.textContent = remaining.toFixed(2);
+    if (balanceNode) balanceNode.textContent = Math.max(0, invoiceTotal - applied).toFixed(2);
+    return applied;
+}
+
+let supplierReturnCreditRequest = 0;
+
+async function loadSupplierReturnCredit() {
+    const checkbox = document.getElementById('applyReturnCredit');
+    const availableNode = document.getElementById('availableReturnCredit');
+    const hint = document.getElementById('returnCreditHint');
+    const row = document.getElementById('returnCreditAdjustmentRow');
+    const supplierSelect = document.querySelector('select[name*="supplierid"]');
+    if (!checkbox || !availableNode || !hint || !row || !supplierSelect) return;
+
+    const requestId = ++supplierReturnCreditRequest;
+    const selectedSupplierId = supplierSelect.value;
+    checkbox.checked = false;
+    checkbox.disabled = true;
+    availableNode.textContent = '0.00';
+    hint.textContent = 'Loading credit…';
+    const advanceCheckbox = document.getElementById('applySupplierAdvance');
+    const advanceNode = document.getElementById('availableSupplierAdvance');
+    const advanceHint = document.getElementById('supplierAdvanceHint');
+    if (!advanceCheckbox || !advanceNode || !advanceHint) return;
+    advanceCheckbox.checked = false;
+    advanceCheckbox.disabled = true;
+    advanceNode.textContent = '0.00';
+    advanceHint.textContent = 'Loading advance…';
+    syncInitialPaymentAmount(parseFloat(document.getElementById('id_invoice_total')?.value || '0') || 0);
+
+    if (!supplierSelect.value) {
+        hint.textContent = 'Select supplier';
+        advanceHint.textContent = 'Select supplier';
+        return;
+    }
+
+    const url = new URL(row.dataset.url, window.location.origin);
+    url.searchParams.set('supplier_id', supplierSelect.value);
+    try {
+        const response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await response.json();
+        if (requestId !== supplierReturnCreditRequest || supplierSelect.value !== selectedSupplierId) return;
+        if (!response.ok) throw new Error(data.error || 'Could not load supplier return credit.');
+        const available = Number(data.available_return_credit);
+        const availableAdvance = Number(data.available_supplier_advance);
+        if (!Number.isFinite(available) || available < 0) {
+            throw new Error('Supplier return credit response was invalid.');
+        }
+        if (!Number.isFinite(availableAdvance) || availableAdvance < 0) {
+            throw new Error('Supplier advance response was invalid.');
+        }
+        availableNode.textContent = available.toFixed(2);
+        checkbox.disabled = available <= 0;
+        hint.textContent = available > 0
+            ? 'Tick to apply credit.'
+            : 'No return credit available.';
+        advanceNode.textContent = availableAdvance.toFixed(2);
+        advanceCheckbox.disabled = availableAdvance <= 0;
+        if (document.getElementById('initialPaymentMode')?.value?.toLowerCase() === 'cash') {
+            advanceCheckbox.checked = availableAdvance > 0;
+        }
+        advanceHint.textContent = availableAdvance > 0
+            ? 'Tick to apply advance.'
+            : 'No advance available.';
+        syncInitialPaymentAmount(parseFloat(document.getElementById('id_invoice_total')?.value || '0') || 0);
+    } catch (error) {
+        if (requestId !== supplierReturnCreditRequest) return;
+        console.error('Unable to load supplier return credit:', error);
+        hint.textContent = error.message || 'Unable to load return credit. Please try again.';
+        advanceHint.textContent = error.message || 'Unable to load supplier advance. Please try again.';
     }
 }
 
 function selectInitialPaymentMode(mode, selectedButton) {
     document.getElementById('initialPaymentMode').value = mode;
+    const advanceCheckbox = document.getElementById('applySupplierAdvance');
+    if (mode.toLowerCase() === 'cash' && advanceCheckbox && !advanceCheckbox.checked) {
+        advanceCheckbox.checked = Number(
+            document.getElementById('availableSupplierAdvance')?.textContent || '0'
+        ) > 0;
+    }
     document.querySelectorAll('.ci-payment-mode-btn').forEach(button => {
         const isSelected = button === selectedButton;
         button.classList.toggle('is-selected', isSelected);
@@ -2305,8 +2462,17 @@ document.addEventListener('DOMContentLoaded', function() {
             if (pullChallanBtn) {
                 pullChallanBtn.disabled = !this.value;
             }
+            loadSupplierReturnCredit();
         });
+        loadSupplierReturnCredit();
     }
+    document.getElementById('applyReturnCredit')?.addEventListener('change', function() {
+        const invoiceTotal = currentInvoiceTotal();
+        syncInitialPaymentAmount(invoiceTotal);
+    });
+    document.getElementById('applySupplierAdvance')?.addEventListener('change', function() {
+        syncInitialPaymentAmount(currentInvoiceTotal());
+    });
     
     // Enhanced focus on invoice number input when page loads
     function focusInvoiceNumber() {

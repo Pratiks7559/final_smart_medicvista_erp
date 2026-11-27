@@ -26,14 +26,22 @@ from datetime import datetime, timedelta
 import json
 import csv
 from django.db import transaction
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from .models import (
     Web_User, Pharmacy_Details, ProductMaster, SupplierMaster, CustomerMaster,
     InvoiceMaster, InvoicePaid, PurchaseMaster, SalesInvoiceMaster, SalesMaster,
     SalesInvoicePaid, ProductRateMaster, ReturnInvoiceMaster, PurchaseReturnInvoicePaid,
+    ReturnCreditAdjustment, SupplierAdvance, CustomerAdvance, AdvanceLedger,
     ReturnPurchaseMaster, ReturnSalesInvoiceMaster, ReturnSalesInvoicePaid, ReturnSalesMaster,
-    SaleRateMaster, InvoiceSeries, SupplierChallanMaster, InventoryTransaction
+    SalesReturnCreditAdjustment, SaleRateMaster, InvoiceSeries, SupplierChallanMaster, InventoryTransaction
+)
+from .customer_settlement import (
+    apply_customer_advance,
+    apply_customer_advance as apply_customer_advance_to_invoice,
+    apply_customer_return_credit,
+    customer_available_advance,
+    customer_return_credit_balances,
 )
 
 
@@ -48,6 +56,310 @@ from .unified_payment_view import add_unified_payment, search_supplier_invoices,
 from .utils import get_stock_status, get_batch_stock_status, generate_invoice_pdf, generate_sales_invoice_pdf, get_avg_mrp, parse_expiry_date, generate_sales_invoice_number
 from .date_utils import parse_ddmmyyyy_date, format_date_for_display, format_date_for_backend, convert_legacy_dates
 from .low_stock_views import low_stock_update, update_low_stock_item, bulk_update_low_stock
+
+def _supplier_outstanding_total(invoices=None):
+    invoice_queryset = invoices if invoices is not None else InvoiceMaster.objects.all()
+    invoice_queryset = invoice_queryset.prefetch_related('applied_return_credits')
+    return sum(float(invoice.balance_due or 0) for invoice in invoice_queryset)
+
+
+def _apply_sales_invoice_edit_settlements(
+    invoice,
+    payment_mode,
+    apply_return_credit=False,
+    apply_customer_advance=False,
+):
+    payment_mode = (payment_mode or '').strip().lower()
+    if payment_mode not in {'cash', 'credit'}:
+        raise ValueError('Select Cash or Credit as the payment mode.')
+
+    initial_cash_payments = list(
+        SalesInvoicePaid.objects.select_for_update().filter(
+            sales_ip_invoice_no=invoice,
+            sales_payment_mode__iexact='cash',
+            sales_payment_ref_no='',
+        ).order_by('sales_payment_date', 'sales_payment_id')
+    )
+    initial_cash_date = (
+        initial_cash_payments[0].sales_payment_date
+        if initial_cash_payments else invoice.sales_invoice_date
+    )
+    for payment in initial_cash_payments:
+        payment.delete()
+
+    invoice.refresh_from_db()
+    if Decimal(str(invoice.sales_invoice_total or 0)) + Decimal('0.01') < (
+        Decimal(str(invoice.sales_invoice_paid or 0))
+        + Decimal(str(invoice.return_credit_adjusted or 0))
+    ):
+        raise ValueError(
+            'Invoice total cannot be less than existing payments and return credit already applied.'
+        )
+
+    if apply_return_credit:
+        return_credit_balances = customer_return_credit_balances(
+            invoice.customerid,
+            lock=True,
+        )
+        available_credit = sum(
+            (amount for _, amount in return_credit_balances),
+            Decimal('0.00'),
+        )
+        if available_credit <= 0:
+            raise ValueError('This customer has no available sales-return credit.')
+        apply_customer_return_credit(
+            invoice,
+            min(available_credit, Decimal(str(invoice.balance_due))),
+            return_credit_balances,
+        )
+
+    if apply_customer_advance:
+        available_advance = customer_available_advance(invoice.customerid)
+        if available_advance <= 0:
+            raise ValueError('This customer has no available advance.')
+        apply_customer_advance_to_invoice(
+            invoice,
+            min(available_advance, Decimal(str(invoice.balance_due))),
+        )
+
+    if payment_mode == 'cash' and invoice.balance_due > 0.005:
+        SalesInvoicePaid.objects.create(
+            sales_ip_invoice_no=invoice,
+            sales_payment_date=initial_cash_date,
+            sales_payment_amount=round(float(invoice.balance_due), 2),
+            sales_payment_mode='Cash',
+            sales_payment_ref_no='',
+        )
+    invoice.refresh_from_db()
+
+
+def _apply_invoice_edit_settlements(
+    invoice,
+    payment_mode,
+    apply_return_credit=False,
+    apply_supplier_advance=False,
+):
+    payment_mode = (payment_mode or '').strip().lower()
+    if payment_mode not in {'cash', 'credit'}:
+        raise ValueError('Select Cash or Credit as the payment mode.')
+
+    initial_cash_payments = list(
+        InvoicePaid.objects.select_for_update().filter(
+            ip_invoiceid=invoice,
+            payment_mode__iexact='cash',
+            payment_ref_no='',
+        ).order_by('payment_date', 'payment_id')
+    )
+    initial_cash_date = (
+        initial_cash_payments[0].payment_date
+        if initial_cash_payments else invoice.invoice_date
+    )
+    for payment in initial_cash_payments:
+        payment.delete()
+
+    invoice.refresh_from_db()
+    if Decimal(str(invoice.invoice_total or 0)) + Decimal('0.01') < (
+        Decimal(str(invoice.invoice_paid or 0))
+        + Decimal(str(invoice.return_credit_adjusted or 0))
+    ):
+        raise ValueError(
+            'Invoice total cannot be less than existing payments and return credit already applied.'
+        )
+
+    from .combined_invoice_view import (
+        _apply_supplier_return_credit,
+        _auto_adjust_advance,
+        _supplier_return_credit_balances,
+    )
+
+    if apply_return_credit:
+        return_credit_balances = _supplier_return_credit_balances(
+            invoice.supplierid,
+            lock=True,
+        )
+        available_return_credit = sum(
+            (amount for _, amount in return_credit_balances),
+            Decimal('0.00'),
+        )
+        if available_return_credit <= 0:
+            raise ValueError(
+                'This supplier has no available Purchase Return Debit Note to apply.'
+            )
+        credit_limit = min(
+            available_return_credit,
+            max(Decimal('0.00'), Decimal(str(invoice.balance_due))),
+        )
+        if credit_limit > 0:
+            _apply_supplier_return_credit(
+                invoice,
+                credit_limit,
+                return_credit_balances,
+            )
+
+    if apply_supplier_advance:
+        available_advance = Decimal(str(
+            SupplierAdvance.objects.filter(
+                supplier=invoice.supplierid,
+                amount__gt=0,
+            ).aggregate(total=Sum('amount'))['total'] or 0
+        ))
+        if available_advance <= 0:
+            raise ValueError('This supplier has no available advance to apply.')
+        advance_limit = min(
+            available_advance,
+            max(Decimal('0.00'), Decimal(str(invoice.balance_due))),
+        )
+        if advance_limit > 0:
+            _auto_adjust_advance(invoice, advance_limit)
+
+    invoice.refresh_from_db()
+    if payment_mode == 'cash' and invoice.balance_due > 0.005:
+        InvoicePaid.objects.create(
+            ip_invoiceid=invoice,
+            payment_date=initial_cash_date,
+            payment_amount=round(float(invoice.balance_due), 2),
+            payment_mode='Cash',
+            payment_ref_no='',
+        )
+    invoice.refresh_from_db()
+
+
+def _restore_supplier_advance_payment(payment):
+    advance = payment.supplier_advance
+    if advance is None:
+        matches = list(SupplierAdvance.objects.select_for_update().filter(
+            supplier=payment.ip_invoiceid.supplierid,
+            reference_no=payment.payment_ref_no or '',
+        )[:2])
+        advance = matches[0] if len(matches) == 1 else None
+    if advance is None:
+        advance = SupplierAdvance.objects.create(
+            supplier=payment.ip_invoiceid.supplierid,
+            amount=0,
+            payment_date=payment.payment_date,
+            payment_mode='cash',
+            reference_no='',
+            narration=(
+                f'Advance restored after deleting Invoice '
+                f'{payment.ip_invoiceid.invoice_no}'
+            ),
+        )
+    else:
+        advance = SupplierAdvance.objects.select_for_update().get(pk=advance.pk)
+    advance.amount += payment.payment_amount
+    advance.save(update_fields=['amount'])
+
+
+def _restore_advance_payments_before_invoice_delete(invoice):
+    payments = list(
+        InvoicePaid.objects.select_for_update().filter(
+            ip_invoiceid=invoice,
+            payment_mode__iexact='Supplier Advance',
+        ).select_related('supplier_advance')
+    )
+    for payment in payments:
+        _restore_supplier_advance_payment(payment)
+
+    if SupplierAdvance.objects.filter(
+        origin_invoice=invoice,
+        applications__isnull=False,
+    ).exclude(applications__ip_invoiceid=invoice).exists():
+        raise ValueError(
+            "This invoice's advance has already been applied to another invoice. "
+            "Remove those applications first."
+        )
+
+    AdvanceLedger.objects.filter(
+        party_type='supplier',
+        supplier=invoice.supplierid,
+        entry_type='adjusted',
+        invoice_ref=invoice.invoice_no,
+        invoice_payment__isnull=True,
+    ).delete()
+
+
+def _customer_advance_adjustment_entry(payment):
+    invoice = payment.sales_ip_invoice_no
+    entries = AdvanceLedger.objects.filter(
+        party_type='customer',
+        customer=invoice.customerid,
+        entry_type='adjusted',
+        invoice_ref=invoice.sales_invoice_no,
+        entry_date=payment.sales_payment_date,
+    ).order_by('ledger_id')
+    payment_amount = float(payment.sales_payment_amount or 0)
+    return next(
+        (
+            entry for entry in entries
+            if abs(float(entry.amount or 0) - payment_amount) <= 0.005
+        ),
+        None,
+    )
+
+
+def _is_customer_advance_payment(payment):
+    return (
+        (payment.sales_payment_mode or '').strip().lower() == 'customer advance'
+        or _customer_advance_adjustment_entry(payment) is not None
+    )
+
+
+def _restore_customer_advance_payment(payment):
+    invoice = payment.sales_ip_invoice_no
+    reference_no = payment.sales_payment_ref_no or ''
+    advance = payment.customer_advance
+    if advance is not None:
+        advance = CustomerAdvance.objects.select_for_update().get(pk=advance.pk)
+    else:
+        matches = list(
+            CustomerAdvance.objects.select_for_update().filter(
+                customer=invoice.customerid,
+                reference_no=reference_no,
+            ).order_by('receipt_date', 'advance_id')[:2]
+        )
+        advance = matches[0] if len(matches) == 1 else None
+    if advance is None:
+        advance = CustomerAdvance.objects.create(
+            customer=invoice.customerid,
+            amount=payment.sales_payment_amount,
+            receipt_date=payment.sales_payment_date,
+            receipt_mode=(
+                payment.sales_payment_mode
+                if (payment.sales_payment_mode or '').strip().lower() != 'customer advance'
+                else 'cash'
+            ),
+            reference_no=reference_no,
+            narration=(
+                f'Advance restored after removing Invoice '
+                f'{invoice.sales_invoice_no} settlement'
+            ),
+        )
+    else:
+        advance.amount += payment.sales_payment_amount
+        advance.save(update_fields=['amount'])
+
+    adjustment_entry = _customer_advance_adjustment_entry(payment)
+    if adjustment_entry:
+        adjustment_entry.delete()
+
+
+def _restore_customer_advance_payments_before_invoice_delete(invoice):
+    payments = list(
+        SalesInvoicePaid.objects.select_for_update().filter(
+            sales_ip_invoice_no=invoice
+        ).order_by('sales_payment_id')
+    )
+    for payment in payments:
+        if _is_customer_advance_payment(payment):
+            _restore_customer_advance_payment(payment)
+
+    AdvanceLedger.objects.filter(
+        party_type='customer',
+        customer=invoice.customerid,
+        entry_type='adjusted',
+        invoice_ref=invoice.sales_invoice_no,
+    ).delete()
+
 
 # Authentication views
 def login_view(request):
@@ -182,6 +494,7 @@ def update_user(request, pk):
     context = {
         'form': form,
         'user': user,
+        'profile_username': user.get_username() or '',
         'title': 'Update User'
     }
     return render(request, 'profile.html', context)
@@ -193,7 +506,7 @@ def profile(request):
 # Dashboard
 @login_required
 def dashboard(request):
-    from django.db.models import OuterRef, Subquery, FloatField, ExpressionWrapper
+    from django.db.models import OuterRef, Subquery, FloatField
     from django.db.models.functions import Coalesce
     from .year_filter_utils import get_current_financial_year, get_financial_year_dates
 
@@ -274,25 +587,28 @@ def dashboard(request):
     fy_profit = fy_total_sales - fy_total_purchases
 
     # Total Receivable (only positive balances)
-    total_receivable = apply_year_filter(
-        SalesInvoiceMaster.objects.all(), request, 'sales_invoice_date'
-    ).annotate(
-        balance=ExpressionWrapper(
-            Coalesce(Subquery(sales_total_sub, output_field=FloatField()), 0.0) - F('sales_invoice_paid'),
-            output_field=FloatField()
-        )
-    ).filter(balance__gt=0.5).aggregate(
-        total=Sum('balance', output_field=FloatField())
-    )['total'] or 0
+    receivable_invoices = apply_year_filter(
+        SalesInvoiceMaster.objects.all().prefetch_related('applied_return_credits'),
+        request,
+        'sales_invoice_date',
+    )
+    total_receivable = 0
+    for invoice in receivable_invoices:
+        invoice_balance = float(invoice.balance_due or 0)
+        if invoice_balance > 0.005:
+            total_receivable += invoice_balance
 
     # Total Payable (only positive balances)
-    total_payable = apply_year_filter(
+    payable_invoices = apply_year_filter(
         InvoiceMaster.objects.all(), request, 'invoice_date'
-    ).annotate(
-        bal=ExpressionWrapper(F('invoice_total') - F('invoice_paid'), output_field=FloatField())
-    ).filter(bal__gt=0.5).aggregate(
-        total=Sum('bal', output_field=FloatField())
-    )['total'] or 0
+    )
+    total_payable = sum(
+        balance for balance in (
+            float(invoice.balance_due or 0)
+            for invoice in payable_invoices.prefetch_related('applied_return_credits')
+        )
+        if balance > 0.5
+    )
 
     context = {
         'title': 'Dashboard',
@@ -999,7 +1315,9 @@ def supplier_detail(request, pk):
     supplier = get_object_or_404(SupplierMaster, supplierid=pk)
     
     # Get invoices for this supplier filtered by selected financial year
-    all_invoices = InvoiceMaster.objects.filter(supplierid=pk).order_by('-invoice_date')
+    all_invoices = InvoiceMaster.objects.filter(supplierid=pk).prefetch_related(
+        'applied_return_credits'
+    ).order_by('-invoice_date')
     invoices = all_invoices
     invoices = apply_year_filter(invoices, request, 'invoice_date')
 
@@ -1019,16 +1337,16 @@ def supplier_detail(request, pk):
             'invoice': invoice,
             'amount': amount,
             'paid': paid,
-            'balance': amount - paid,
+            'balance': invoice.balance_due,
         })
         group['total_amount'] += amount
         group['total_paid'] += paid
-        group['balance'] += amount - paid
+        group['balance'] += invoice.balance_due
     
     # Calculate total purchase and payment amounts
     total_purchase = invoices.aggregate(Sum('invoice_total'))['invoice_total__sum'] or 0
     total_paid = invoices.aggregate(Sum('invoice_paid'))['invoice_paid__sum'] or 0
-    balance = total_purchase - total_paid
+    balance = sum(invoice.balance_due for invoice in invoices)
     
     context = {
         'supplier': supplier,
@@ -1188,16 +1506,12 @@ def customer_detail(request, pk):
     customer = get_object_or_404(CustomerMaster, customerid=pk)
     
     # Get invoices for this customer filtered by selected financial year
-    all_invoices = SalesInvoiceMaster.objects.filter(customerid=pk).order_by('-sales_invoice_date')
+    all_invoices = SalesInvoiceMaster.objects.filter(
+        customerid=pk
+    ).prefetch_related('applied_return_credits').order_by('-sales_invoice_date')
     invoices = all_invoices
     invoices = apply_year_filter(invoices, request, 'sales_invoice_date')
 
-    invoice_totals = {
-        row['sales_invoice_no']: row['total'] or 0
-        for row in SalesMaster.objects.filter(
-            sales_invoice_no__in=all_invoices.values('sales_invoice_no')
-        ).values('sales_invoice_no').annotate(total=Sum('sale_total_amount'))
-    }
     all_fy_groups = {}
     for invoice in all_invoices:
         financial_year = get_financial_year_label(invoice.sales_invoice_date)
@@ -1208,39 +1522,34 @@ def customer_detail(request, pk):
             'total_paid': 0,
             'balance': 0,
         })
-        amount = round(
-            invoice_totals.get(invoice.sales_invoice_no, 0)
-            + (invoice.sales_transport_charges or 0)
-            - (invoice.whole_discount_amount or 0)
-        )
+        amount = invoice.sales_invoice_total
         paid = invoice.sales_invoice_paid or 0
         group['invoices'].append({
             'invoice': invoice,
             'amount': amount,
             'paid': paid,
-            'balance': amount - paid,
+            'balance': invoice.balance_due,
         })
         group['total_amount'] += amount
         group['total_paid'] += paid
-        group['balance'] += amount - paid
+        group['balance'] += invoice.balance_due
     
     # Calculate total sales and payment amounts
     total_sales = 0
     total_paid = 0
     
-    # Get all invoice numbers
-    invoice_numbers = invoices.values_list('sales_invoice_no', flat=True)
-    
-    # Calculate total sales from SalesMaster
-    total_sales = SalesMaster.objects.filter(
-        sales_invoice_no__in=invoice_numbers
-    ).aggregate(total=Sum('sale_total_amount'))['total'] or 0
+    total_sales = sum(invoice.sales_invoice_total for invoice in invoices)
     
     # Calculate total paid directly from SalesInvoiceMaster
     total_paid = invoices.aggregate(total=Sum('sales_invoice_paid'))['total'] or 0
     
     # Calculate balance
-    balance = total_sales - total_paid
+    balance = sum(invoice.balance_due for invoice in invoices)
+    available_return_credit = sum(
+        (amount for _, amount in customer_return_credit_balances(customer)),
+        Decimal('0.00'),
+    )
+    available_customer_advance = customer_available_advance(customer)
     
     context = {
         'customer': customer,
@@ -1249,6 +1558,8 @@ def customer_detail(request, pk):
         'total_sales': total_sales,
         'total_paid': total_paid,
         'balance': balance,
+        'available_return_credit': available_return_credit,
+        'available_customer_advance': available_customer_advance,
         'title': f'Customer: {customer.customer_name}'
     }
     return render(request, 'customers/customer_detail.html', context)
@@ -1280,7 +1591,9 @@ def delete_customer(request, pk):
 # Purchase Invoice views
 @login_required
 def invoice_list(request):
-    invoices = InvoiceMaster.objects.all().order_by('-invoice_date')
+    invoices = InvoiceMaster.objects.prefetch_related(
+        'applied_return_credits'
+    ).order_by('-invoice_date')
     invoices = apply_year_filter(invoices, request, 'invoice_date')
     
     # Search functionality
@@ -1324,7 +1637,7 @@ def add_invoice(request):
         if form.is_valid():
             invoice = form.save(commit=False)
             invoice.invoice_paid = 0  # Initialize paid amount to 0
-            invoice.save()
+            invoice.save(update_fields=['payment_status'])
             messages.success(request, f"Purchase Invoice #{invoice.invoice_no} added successfully!")
             return redirect('invoice_detail', pk=invoice.invoiceid)
     else:
@@ -1355,7 +1668,22 @@ def edit_invoice(request, pk):
             invoice.invoice_date = datetime.strptime(
                 request.POST.get('invoice_date'), '%Y-%m-%d'
             ).date()
-            invoice.supplierid_id = request.POST.get('supplierid')
+            new_supplier_id = request.POST.get('supplierid')
+            if not new_supplier_id or not SupplierMaster.objects.filter(
+                supplierid=new_supplier_id
+            ).exists():
+                raise ValueError('Select a valid supplier.')
+            if str(new_supplier_id) != str(invoice.supplierid_id) and (
+                InvoicePaid.objects.filter(ip_invoiceid=invoice).exists()
+                or ReturnCreditAdjustment.objects.filter(
+                    purchase_invoice=invoice
+                ).exists()
+                or SupplierAdvance.objects.filter(origin_invoice=invoice).exists()
+            ):
+                raise ValueError(
+                    'Supplier cannot be changed after payments or supplier credits have been applied.'
+                )
+            invoice.supplierid_id = new_supplier_id
             invoice.scroll_no = request.POST.get('scroll_no') or ''
             invoice.transport_charges = float(request.POST.get('transport_charges') or 0)
             if invoice.transport_charges < 0:
@@ -1495,31 +1823,39 @@ def edit_invoice(request, pk):
                     invoice.invoice_total = float(total_decimal.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
                     invoice.whole_discount_amount = float(whole_disc_amt)
 
-                    initial_payment_mode = (request.POST.get('initial_payment_mode') or '').strip().lower()
-                    if initial_payment_mode == 'credit':
-                        invoice.invoice_paid = 0
-                        InvoicePaid.objects.filter(ip_invoiceid=invoice, payment_ref_no='', payment_mode__iexact='Cash').delete()
-                    elif initial_payment_mode == 'cash':
-                        invoice.invoice_paid = float(invoice.invoice_total or 0)
-                        if not InvoicePaid.objects.filter(ip_invoiceid=invoice, payment_ref_no='', payment_mode__iexact='Cash').exists():
-                            InvoicePaid.objects.create(
-                                ip_invoiceid=invoice,
-                                payment_date=invoice.invoice_date,
-                                payment_amount=float(invoice.invoice_total or 0),
-                                payment_mode='Cash',
-                                payment_ref_no='',
-                            )
-                    elif invoice.invoice_paid is None:
-                        invoice.invoice_paid = 0
+                    initial_payment_mode = (
+                        request.POST.get('initial_payment_mode') or ''
+                    ).strip().lower()
+                    apply_return_credit = (
+                        request.POST.get('apply_return_credit') == 'on'
+                    )
+                    apply_supplier_advance = (
+                        request.POST.get('apply_supplier_advance') == 'on'
+                    )
+                    invoice.save()
+                    _apply_invoice_edit_settlements(
+                        invoice,
+                        initial_payment_mode,
+                        apply_return_credit=apply_return_credit,
+                        apply_supplier_advance=apply_supplier_advance,
+                    )
                     
                 except (json.JSONDecodeError, InvalidOperation, TypeError) as exc:
                     raise ValueError(f'Invalid invoice product or tax data: {exc}') from exc
         
+        if float(invoice.invoice_total or 0) + 0.01 < (
+            float(invoice.invoice_paid or 0) + float(invoice.return_credit_adjusted or 0)
+        ):
+            return JsonResponse({
+                'success': False,
+                'error': 'Invoice total cannot be less than the amount already paid and return credit applied.'
+            }, status=400)
+
         invoice.save()
-        invoice_balance = invoice.invoice_total - invoice.invoice_paid
+        invoice_balance = invoice.balance_due
         if invoice_balance <= 0.01:
             invoice.payment_status = 'paid'
-        elif invoice.invoice_paid > 0:
+        elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
             invoice.payment_status = 'partial'
         else:
             invoice.payment_status = 'pending'
@@ -1616,6 +1952,23 @@ def invoice_detail(request, pk):
     # not when invoice_total < purchases+transport (that's whole discount).
     has_pending_entries = invoice_pending > 0.01
     payments = InvoicePaid.objects.filter(ip_invoiceid=pk).order_by('-payment_date')
+    edit_initial_cash_amount = InvoicePaid.objects.filter(
+        ip_invoiceid=invoice,
+        payment_mode__iexact='cash',
+        payment_ref_no='',
+    ).aggregate(total=Sum('payment_amount'))['total'] or 0
+    edit_supplier_advance_applied = InvoicePaid.objects.filter(
+        ip_invoiceid=invoice,
+        payment_mode__iexact='Supplier Advance',
+    ).aggregate(total=Sum('payment_amount'))['total'] or 0
+    return_credit_adjustments = invoice.applied_return_credits.select_related(
+        'return_invoice'
+    ).order_by('adjustment_date', 'id')
+    settled_amount = invoice.invoice_paid + invoice.return_credit_adjusted
+    settled_percent = (
+        min(100, settled_amount / invoice.invoice_total * 100)
+        if invoice.invoice_total > 0 else 0
+    )
     
     # Get challan products for this supplier (if any exist)
     from .models import SupplierChallanMaster
@@ -1631,6 +1984,10 @@ def invoice_detail(request, pk):
         'invoice': invoice,
         'purchases': purchases,
         'payments': payments,
+        'edit_initial_cash_amount': edit_initial_cash_amount,
+        'edit_supplier_advance_applied': edit_supplier_advance_applied,
+        'return_credit_adjustments': return_credit_adjustments,
+        'settled_percent': settled_percent,
         'purchases_total': purchases_total,
         'edit_total_tax': float(edit_total_tax),
         'edit_total_tax_is_manual': abs(edit_total_tax - calculated_tax_total) > Decimal('0.005'),
@@ -2094,7 +2451,9 @@ def add_invoice_payment(request, invoice_id):
                     supplier = invoice.supplierid
                     inv_total = Decimal(str(invoice.invoice_total or 0))
                     inv_paid = Decimal(str(invoice.invoice_paid or 0))
-                    inv_balance = inv_total - inv_paid
+                    inv_balance = Decimal(str(invoice.balance_due)).quantize(
+                        Decimal('0.01'), rounding=ROUND_HALF_UP
+                    )
                     pay_amount = Decimal(str(payment_amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                     advance_used = Decimal('0')
 
@@ -2105,12 +2464,13 @@ def add_invoice_payment(request, invoice_id):
                             break
                         adv_amount = Decimal(str(adv.amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                         apply_adv = min(adv_amount, inv_balance)
-                        InvoicePaid.objects.create(
+                        payment = InvoicePaid.objects.create(
                             ip_invoiceid=invoice,
                             payment_date=parsed_date,
                             payment_amount=float(apply_adv),
-                            payment_mode=adv.payment_mode,
-                            payment_ref_no=adv.reference_no
+                            payment_mode='Supplier Advance',
+                            payment_ref_no=adv.reference_no,
+                            supplier_advance=adv,
                         )
                         AdvanceLedger.objects.create(
                             party_type='supplier',
@@ -2119,7 +2479,9 @@ def add_invoice_payment(request, invoice_id):
                             amount=float(apply_adv),
                             entry_date=parsed_date,
                             invoice_ref=invoice.invoice_no,
-                            narration=f'Advance adjusted against Invoice {invoice.invoice_no}'
+                            narration=f'Advance adjusted against Invoice {invoice.invoice_no}',
+                            supplier_advance=adv,
+                            invoice_payment=payment,
                         )
                         inv_balance -= apply_adv
                         inv_paid += apply_adv
@@ -2145,8 +2507,9 @@ def add_invoice_payment(request, invoice_id):
 
                     # Step 3: Save over-payment as advance
                     if remaining > 0:
-                        SupplierAdvance.objects.create(
+                        advance = SupplierAdvance.objects.create(
                             supplier=supplier,
+                            origin_invoice=invoice,
                             amount=float(remaining),
                             payment_date=parsed_date,
                             payment_mode=payment_mode,
@@ -2159,7 +2522,8 @@ def add_invoice_payment(request, invoice_id):
                             entry_type='advance_in',
                             amount=float(remaining),
                             entry_date=parsed_date,
-                            narration=f'Advance received Rs.{remaining} (over-payment)'
+                            narration=f'Advance received Rs.{remaining} (over-payment)',
+                            supplier_advance=advance,
                         )
 
                     # Update invoice
@@ -2197,13 +2561,15 @@ def add_invoice_payment(request, invoice_id):
         form = InvoicePaymentForm(request.POST)
         if form.is_valid():
             payment = form.save(commit=False)
+            if payment.payment_amount > invoice.balance_due:
+                messages.error(request, 'Payment amount cannot exceed the invoice balance after return-credit adjustments.')
+                return redirect('add_invoice_payment', invoice_id=invoice_id)
             payment.ip_invoiceid = invoice
             
             payment.save()
             
             # Update invoice paid amount
-            invoice.invoice_paid += payment.payment_amount
-            invoice.save()
+            invoice.refresh_from_db()
             
             messages.success(request, f"Payment of {payment.payment_amount} added successfully!")
             return redirect('invoice_detail', pk=invoice_id)
@@ -2218,7 +2584,7 @@ def add_invoice_payment(request, invoice_id):
     context = {
         'form': form,
         'invoice': invoice,
-        'balance': invoice.invoice_total - invoice.invoice_paid,
+        'balance': invoice.balance_due,
         'title': 'Add Invoice Payment'
     }
     return render(request, 'purchases/payment_form.html', context)
@@ -2227,6 +2593,7 @@ def add_invoice_payment(request, invoice_id):
 def edit_invoice_payment(request, invoice_id, payment_id):
     invoice = get_object_or_404(InvoiceMaster, invoiceid=invoice_id)
     payment = get_object_or_404(InvoicePaid, payment_id=payment_id, ip_invoiceid=invoice_id)
+    return_to_history = request.POST.get('return_to') == 'advance_history'
     
     # Store original payment amount to calculate difference
     original_amount = payment.payment_amount
@@ -2237,39 +2604,57 @@ def edit_invoice_payment(request, invoice_id, payment_id):
             # Calculate the difference between new and old payment amount
             new_payment = form.save(commit=False)
             difference = new_payment.payment_amount - original_amount
-            
-            # Check if new amount would exceed the invoice total
-            if invoice.invoice_paid + difference > invoice.invoice_total:
-                messages.error(request, "Payment amount cannot exceed the invoice total.")
+
+            if new_payment.payment_amount > invoice.balance_due + original_amount:
+                messages.error(request, "Payment amount cannot exceed the invoice balance after return-credit adjustments.")
+                if return_to_history:
+                    return redirect('supplier_adv')
                 return redirect('edit_invoice_payment', invoice_id=invoice_id, payment_id=payment_id)
-            
-            # Update payment
-            new_payment.save()
+
+            if payment.supplier_advance_id:
+                advance = payment.supplier_advance
+                if new_payment.payment_mode != 'Supplier Advance':
+                    messages.error(request, "Advance-funded payments must remain linked to their supplier advance.")
+                    if return_to_history:
+                        return redirect('supplier_adv')
+                    return redirect('edit_invoice_payment', invoice_id=invoice_id, payment_id=payment_id)
+                if difference > advance.amount:
+                    messages.error(request, "The supplier advance does not have enough balance for this payment change.")
+                    if return_to_history:
+                        return redirect('supplier_adv')
+                    return redirect('edit_invoice_payment', invoice_id=invoice_id, payment_id=payment_id)
+                new_payment.supplier_advance = advance
+
+            with transaction.atomic():
+                if payment.supplier_advance_id:
+                    advance.amount = float(advance.amount - difference)
+                    advance.save(update_fields=['amount'])
+                new_payment.save()
+                if payment.supplier_advance_id:
+                    payment.advance_ledger_entries.update(
+                        amount=new_payment.payment_amount,
+                        entry_date=new_payment.payment_date,
+                    )
             
             # Update invoice paid amount and payment status
-            invoice.invoice_paid += difference
-            
-            # Update payment status based on balance
-            balance = invoice.invoice_total - invoice.invoice_paid
-            if balance <= 0.01:
-                invoice.payment_status = 'paid'
-            elif invoice.invoice_paid > 0:
-                invoice.payment_status = 'partial'
-            else:
-                invoice.payment_status = 'pending'
-            
-            invoice.save()
+            invoice.refresh_from_db()
             
             messages.success(request, f"Payment updated successfully!")
+            if return_to_history:
+                return redirect('supplier_adv')
             return redirect('invoice_detail', pk=invoice_id)
     else:
         form = InvoicePaymentForm(instance=payment)
+
+    if return_to_history and request.method == 'POST' and not form.is_valid():
+        messages.error(request, form.errors.as_text())
+        return redirect('supplier_adv')
     
     context = {
         'form': form,
         'invoice': invoice,
         'payment': payment,
-        'balance': invoice.invoice_total - invoice.invoice_paid + payment.payment_amount,
+        'balance': invoice.balance_due + payment.payment_amount,
         'is_edit': True,
         'title': 'Edit Invoice Payment'
     }
@@ -2281,8 +2666,22 @@ def delete_invoice_payment(request, invoice_id, payment_id):
     payment = get_object_or_404(InvoicePaid, payment_id=payment_id, ip_invoiceid=invoice_id)
     
     if request.method == 'POST':
-        # Delete payment first
-        payment.delete()
+        with transaction.atomic():
+            if payment.payment_mode and payment.payment_mode.lower() == 'supplier advance':
+                _restore_supplier_advance_payment(payment)
+                if not payment.advance_ledger_entries.exists():
+                    legacy_entry = AdvanceLedger.objects.filter(
+                        party_type='supplier',
+                        supplier=invoice.supplierid,
+                        entry_type='adjusted',
+                        invoice_ref=invoice.invoice_no,
+                        amount=payment.payment_amount,
+                        entry_date=payment.payment_date,
+                        invoice_payment__isnull=True,
+                    ).first()
+                    if legacy_entry:
+                        legacy_entry.delete()
+            payment.delete()
         
         # Recalculate invoice_paid from remaining payments
         from django.db.models import Sum
@@ -2291,7 +2690,7 @@ def delete_invoice_payment(request, invoice_id, payment_id):
         invoice.invoice_paid = total_paid
         
         # Update payment status based on balance
-        balance = invoice.invoice_total - invoice.invoice_paid
+        balance = invoice.balance_due
         if balance <= 0.01:
             invoice.payment_status = 'paid'
         elif invoice.invoice_paid > 0:
@@ -2326,6 +2725,15 @@ def delete_invoice(request, pk):
         try:
             from .models import SupplierChallanMaster, SupplierChallanMaster2
             invoice_no = invoice.invoice_no
+
+            if SupplierAdvance.objects.filter(
+                origin_invoice=invoice,
+                applications__isnull=False,
+            ).exclude(applications__ip_invoiceid=invoice).exists():
+                raise ValueError(
+                    "This invoice's advance has already been applied to another invoice. "
+                    "Remove those applications first."
+                )
             
             # Move challan entries back from SupplierChallanMaster2 to SupplierChallanMaster
             purchases = PurchaseMaster.objects.filter(product_invoiceid=invoice)
@@ -2369,7 +2777,9 @@ def delete_invoice(request, pk):
                         entry.delete()
                         moved_back += 1
             
-            invoice.delete()
+            with transaction.atomic():
+                _restore_advance_payments_before_invoice_delete(invoice)
+                invoice.delete()
             
             # Handle AJAX request
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -2521,6 +2931,37 @@ def sales_invoice_detail(request, pk):
     
     # Get all payments for this invoice
     payments = SalesInvoicePaid.objects.filter(sales_ip_invoice_no=pk).order_by('-sales_payment_date')
+    initial_cash_payments = payments.filter(
+        sales_payment_mode__iexact='cash',
+        sales_payment_ref_no='',
+    )
+    has_initial_cash_payment = initial_cash_payments.exists()
+    edit_initial_cash_amount = sum(
+        float(payment.sales_payment_amount or 0)
+        for payment in initial_cash_payments
+    )
+    advance_applied_by_ledger = AdvanceLedger.objects.filter(
+        party_type='customer',
+        customer=invoice.customerid,
+        entry_type='adjusted',
+        invoice_ref=invoice.sales_invoice_no,
+    ).aggregate(total=Sum('amount'))['total'] or 0
+    advance_applied_by_payment = payments.filter(
+        sales_payment_mode__iexact='Customer Advance'
+    ).aggregate(total=Sum('sales_payment_amount'))['total'] or 0
+    edit_customer_advance_applied = max(
+        float(advance_applied_by_ledger),
+        float(advance_applied_by_payment),
+    )
+    edit_customer_return_credit_available = sum(
+        (
+            amount for _, amount in customer_return_credit_balances(
+                invoice.customerid
+            )
+        ),
+        Decimal('0.00'),
+    )
+    edit_customer_advance_available = customer_available_advance(invoice.customerid)
     
     # Get customers, products and invoice series for edit modal
     customers = CustomerMaster.objects.all().order_by('customer_name')
@@ -2544,6 +2985,11 @@ def sales_invoice_detail(request, pk):
             and abs(invoice.total_tax - calculated_total_tax) > 0.005
         ),
         'payments': payments,
+        'has_initial_cash_payment': has_initial_cash_payment,
+        'edit_initial_cash_amount': edit_initial_cash_amount,
+        'edit_customer_advance_applied': edit_customer_advance_applied,
+        'edit_customer_return_credit_available': edit_customer_return_credit_available,
+        'edit_customer_advance_available': edit_customer_advance_available,
         'customers': customers,
         'products': products,
         'invoice_series': invoice_series,
@@ -2849,6 +3295,24 @@ def edit_sales_invoice(request, pk):
         new_series_id = request.POST.get('invoice_series_id')
         new_transport = float(request.POST.get('sales_transport_charges', 0) or 0)
         new_whole_discount = float(request.POST.get('whole_discount_amount', 0) or 0)
+        initial_payment_mode = (request.POST.get('initial_payment_mode') or '').strip().lower()
+        if initial_payment_mode not in {'cash', 'credit'}:
+            return JsonResponse({
+                'success': False,
+                'error': 'Select Cash or Credit as the payment mode.',
+            })
+        if (
+            new_customer_id
+            and str(new_customer_id) != str(invoice.customerid_id)
+            and (
+                SalesInvoicePaid.objects.filter(sales_ip_invoice_no=invoice).exists()
+                or invoice.applied_return_credits.exists()
+            )
+        ):
+            return JsonResponse({
+                'success': False,
+                'error': 'Customer cannot be changed after invoice payments or return credit have been applied.',
+            })
         submitted_total_tax = request.POST.get('total_tax')
         total_tax_is_manual = request.POST.get('total_tax_is_manual')
         if total_tax_is_manual == 'false':
@@ -2895,6 +3359,15 @@ def edit_sales_invoice(request, pk):
                 
                 # Move all payments
                 SalesInvoicePaid.objects.filter(sales_ip_invoice_no=old_invoice_no).update(sales_ip_invoice_no=new_invoice_no)
+                SalesReturnCreditAdjustment.objects.filter(
+                    sales_invoice=invoice
+                ).update(sales_invoice=new_invoice)
+                AdvanceLedger.objects.filter(
+                    party_type='customer',
+                    customer=invoice.customerid,
+                    entry_type='adjusted',
+                    invoice_ref=old_invoice_no,
+                ).update(invoice_ref=new_invoice_no)
                 
                 # Process products data if provided
                 products_data = request.POST.get('products_data')
@@ -2942,6 +3415,13 @@ def edit_sales_invoice(request, pk):
                     except json.JSONDecodeError:
                         pass
                 
+                _apply_sales_invoice_edit_settlements(
+                    new_invoice,
+                    initial_payment_mode,
+                    apply_return_credit=request.POST.get('apply_return_credit') == 'on',
+                    apply_customer_advance=request.POST.get('apply_customer_advance') == 'on',
+                )
+
                 # Delete old invoice
                 SalesInvoiceMaster.objects.filter(sales_invoice_no=old_invoice_no).delete()
                 
@@ -3003,24 +3483,12 @@ def edit_sales_invoice(request, pk):
                     pass
             
             invoice.save()
-
-            initial_payment_mode = (request.POST.get('initial_payment_mode') or '').strip().lower()
-            if initial_payment_mode == 'credit':
-                invoice.sales_invoice_paid = 0
-                SalesInvoicePaid.objects.filter(sales_ip_invoice_no=invoice, sales_payment_ref_no='', sales_payment_mode__iexact='Cash').delete()
-            elif initial_payment_mode == 'cash':
-                invoice.sales_invoice_paid = float(invoice.sales_invoice_total or 0)
-                if not SalesInvoicePaid.objects.filter(sales_ip_invoice_no=invoice, sales_payment_ref_no='', sales_payment_mode__iexact='Cash').exists():
-                    SalesInvoicePaid.objects.create(
-                        sales_ip_invoice_no=invoice,
-                        sales_payment_date=invoice.sales_invoice_date,
-                        sales_payment_amount=float(invoice.sales_invoice_total or 0),
-                        sales_payment_mode='Cash',
-                        sales_payment_ref_no='',
-                    )
-            elif invoice.sales_invoice_paid is None:
-                invoice.sales_invoice_paid = 0
-            invoice.save(update_fields=['sales_invoice_paid'])
+            _apply_sales_invoice_edit_settlements(
+                invoice,
+                initial_payment_mode,
+                apply_return_credit=request.POST.get('apply_return_credit') == 'on',
+                apply_customer_advance=request.POST.get('apply_customer_advance') == 'on',
+            )
         
         return JsonResponse({'success': True, 'message': f'Sales Invoice #{pk} updated successfully!'})
     except Exception as e:
@@ -3081,7 +3549,9 @@ def delete_sales_invoice(request, pk):
                         entry.delete()
                         moved_back += 1
             
-            invoice.delete()
+            with transaction.atomic():
+                _restore_customer_advance_payments_before_invoice_delete(invoice)
+                invoice.delete()
             msg = f"Sales Invoice #{invoice_no} deleted successfully!"
             if moved_back > 0:
                 msg += f" {moved_back} challan entries restored."
@@ -3141,9 +3611,8 @@ def _auto_adjust_customer_advance(invoice):
     from django.db import transaction
 
     customer = invoice.customerid
-    inv_total = Decimal(str(invoice.sales_invoice_total or 0))
     inv_paid = Decimal(str(invoice.sales_invoice_paid or 0))
-    inv_balance = inv_total - inv_paid
+    inv_balance = Decimal(str(invoice.balance_due or 0))
 
     if inv_balance <= 0:
         return ''
@@ -3163,13 +3632,15 @@ def _auto_adjust_customer_advance(invoice):
             apply_adv = min(adv_amount, inv_balance)
             SalesInvoicePaid.objects.create(
                 sales_ip_invoice_no=invoice,
+                customer_advance=adv,
                 sales_payment_date=today,
                 sales_payment_amount=float(apply_adv),
-                sales_payment_mode=adv.receipt_mode,
+                sales_payment_mode='Customer Advance',
                 sales_payment_ref_no=adv.reference_no
             )
             AdvanceLedger.objects.create(
                 party_type='customer', customer=customer,
+                customer_advance=adv,
                 entry_type='adjusted', amount=float(apply_adv),
                 entry_date=today, invoice_ref=invoice.sales_invoice_no,
                 narration=f'Advance adjusted against Invoice {invoice.sales_invoice_no}'
@@ -3258,6 +3729,19 @@ def add_sales_invoice_with_products(request):
                 payment_mode = request.POST.get('initial_payment_mode', '').strip().lower()
                 if payment_mode not in {'cash', 'credit'}:
                     messages.error(request, 'Select Cash or Credit as the payment mode.')
+                    return redirect('add_sales_invoice_with_products')
+                customer = invoice_form.cleaned_data['customerid']
+                if (
+                    request.POST.get('apply_return_credit') == 'on'
+                    and not customer_return_credit_balances(customer)
+                ):
+                    messages.error(request, 'This customer has no available sales-return credit.')
+                    return redirect('add_sales_invoice_with_products')
+                if (
+                    request.POST.get('apply_customer_advance') == 'on'
+                    and customer_available_advance(customer) <= 0
+                ):
+                    messages.error(request, 'This customer has no available advance.')
                     return redirect('add_sales_invoice_with_products')
 
                 submitted_total_tax = request.POST.get('total_tax')
@@ -3570,13 +4054,37 @@ def add_sales_invoice_with_products(request):
                     invoice.whole_discount_amount = float(disc_amt)
                     invoice.save(update_fields=['whole_discount_amount'])
 
-                if payment_mode == 'cash':
-                    cash_payment_amount = max(
-                        Decimal('0'),
-                        Decimal(str(invoice.sales_invoice_total or 0)),
-                    ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                apply_return_credit = request.POST.get('apply_return_credit') == 'on'
+                apply_advance = request.POST.get('apply_customer_advance') == 'on'
+                with transaction.atomic():
+                    if apply_return_credit:
+                        return_credit_balances = customer_return_credit_balances(
+                            invoice.customerid,
+                            lock=True,
+                        )
+                        available_credit = sum(
+                            (amount for _, amount in return_credit_balances),
+                            Decimal('0.00'),
+                        )
+                        apply_customer_return_credit(
+                            invoice,
+                            available_credit,
+                            return_credit_balances,
+                        )
+                    if apply_advance:
+                        apply_customer_advance(
+                            invoice,
+                            max(
+                                Decimal('0.00'),
+                                Decimal(str(invoice.balance_due or 0)),
+                            ),
+                        )
 
-                    with transaction.atomic():
+                    if payment_mode == 'cash':
+                        cash_payment_amount = max(
+                            Decimal('0'),
+                            Decimal(str(invoice.balance_due or 0)),
+                        ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                         if cash_payment_amount > 0:
                             SalesInvoicePaid.objects.create(
                                 sales_ip_invoice_no=invoice,
@@ -3585,10 +4093,9 @@ def add_sales_invoice_with_products(request):
                                 sales_payment_mode='Cash',
                                 sales_payment_ref_no='',
                             )
-                    # An invoice with no payable balance is still fully paid.
-                    if cash_payment_amount == 0:
-                        invoice.sales_invoice_paid = 0
-                        invoice.save(update_fields=['sales_invoice_paid'])
+                        # The advance/credit adjustments may settle the invoice without cash.
+                        if cash_payment_amount == 0:
+                            invoice.refresh_from_db(fields=['sales_invoice_paid'])
 
                 # Success message based on whether products were added
                 if sales_created_count > 0:
@@ -3748,9 +4255,8 @@ def add_sales_payment(request, invoice_id):
 
                 with db_transaction.atomic():
                     customer = invoice.customerid
-                    inv_total = Decimal(str(invoice.sales_invoice_total or 0))
                     inv_paid = Decimal(str(invoice.sales_invoice_paid or 0))
-                    inv_balance = inv_total - inv_paid
+                    inv_balance = Decimal(str(invoice.balance_due or 0))
                     pay_amount = Decimal(str(payment_amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
                     advance_used = Decimal('0')
 
@@ -3762,13 +4268,15 @@ def add_sales_payment(request, invoice_id):
                         apply_adv = min(adv_amount, inv_balance)
                         SalesInvoicePaid.objects.create(
                             sales_ip_invoice_no=invoice,
+                            customer_advance=adv,
                             sales_payment_date=parsed_date,
                             sales_payment_amount=float(apply_adv),
-                            sales_payment_mode=adv.receipt_mode,
+                            sales_payment_mode='Customer Advance',
                             sales_payment_ref_no=adv.reference_no
                         )
                         AdvanceLedger.objects.create(
                             party_type='customer', customer=customer,
+                            customer_advance=adv,
                             entry_type='adjusted', amount=float(apply_adv),
                             entry_date=parsed_date, invoice_ref=invoice.sales_invoice_no,
                             narration=f'Advance adjusted against Invoice {invoice.sales_invoice_no}'
@@ -3797,7 +4305,7 @@ def add_sales_payment(request, invoice_id):
 
                     # Step 3: Save over-payment as customer advance
                     if remaining > 0:
-                        CustomerAdvance.objects.create(
+                        advance = CustomerAdvance.objects.create(
                             customer=customer, amount=float(remaining),
                             receipt_date=parsed_date, receipt_mode=payment_mode,
                             reference_no=payment_ref_no,
@@ -3805,12 +4313,14 @@ def add_sales_payment(request, invoice_id):
                         )
                         AdvanceLedger.objects.create(
                             party_type='customer', customer=customer,
+                            customer_advance=advance,
                             entry_type='advance_in', amount=float(remaining),
                             entry_date=parsed_date,
                             narration=f'Advance received Rs.{remaining} (over-payment)'
                         )
 
                 adv_msg = f' (Rs.{advance_used} from advance)' if advance_used > 0 else ''
+                invoice.sales_invoice_paid = float(inv_paid)
                 return JsonResponse({
                     'success': True,
                     'message': f'Payment of ₹{payment_amount:.2f} added successfully!{adv_msg}',
@@ -3833,12 +4343,18 @@ def add_sales_payment(request, invoice_id):
         if form.is_valid():
             payment = form.save(commit=False)
             payment.sales_ip_invoice_no = invoice
-            
-            payment.save()
-            # Signal auto-updates invoice.sales_invoice_paid via post_save
-            
-            messages.success(request, f"Payment of {payment.sales_payment_amount} added successfully!")
-            return redirect('sales_invoice_detail', pk=invoice_id)
+            if (
+                (payment.sales_payment_mode or '').strip().lower() == 'customer advance'
+                or payment.sales_payment_amount > invoice.balance_due + 0.005
+            ):
+                form.add_error(
+                    'sales_payment_amount',
+                    'Payment cannot exceed the invoice balance after return-credit adjustments.',
+                )
+            else:
+                payment.save()
+                messages.success(request, f"Payment of {payment.sales_payment_amount} added successfully!")
+                return redirect('sales_invoice_detail', pk=invoice_id)
     else:
         initial_data = {'sales_payment_date': timezone.now().date()}
         form = SalesPaymentForm(initial=initial_data)
@@ -3846,7 +4362,7 @@ def add_sales_payment(request, invoice_id):
     context = {
         'form': form,
         'invoice': invoice,
-        'balance': invoice.sales_invoice_total - invoice.sales_invoice_paid,
+        'balance': invoice.balance_due,
         'title': 'Add Sales Payment'
     }
     return render(request, 'sales/payment_form.html', context)
@@ -3855,6 +4371,15 @@ def add_sales_payment(request, invoice_id):
 def edit_sales_payment(request, invoice_id, payment_id):
     invoice = get_object_or_404(SalesInvoiceMaster, sales_invoice_no=invoice_id)
     payment = get_object_or_404(SalesInvoicePaid, sales_payment_id=payment_id, sales_ip_invoice_no=invoice_id)
+    return_to_history = request.POST.get('return_to') == 'advance_history'
+    if _is_customer_advance_payment(payment):
+        messages.error(
+            request,
+            'Advance applications cannot be edited as cash payments. Delete the application to restore the advance first.',
+        )
+        if return_to_history:
+            return redirect('customer_adv')
+        return redirect('sales_invoice_detail', pk=invoice_id)
     
     original_amount = payment.sales_payment_amount
     
@@ -3862,26 +4387,38 @@ def edit_sales_payment(request, invoice_id, payment_id):
         form = SalesPaymentForm(request.POST, instance=payment)
         if form.is_valid():
             new_payment = form.save(commit=False)
-            
-            # No timezone handling needed for DateField
-            
             difference = new_payment.sales_payment_amount - original_amount
-            
-            new_payment.save()
-            
-            invoice.sales_invoice_paid += difference
-            invoice.save()
-            
-            messages.success(request, f"Payment updated successfully!")
-            return redirect('sales_invoice_detail', pk=invoice_id)
+            if (
+                (new_payment.sales_payment_mode or '').strip().lower() == 'customer advance'
+                or new_payment.sales_payment_amount > invoice.balance_due + original_amount + 0.005
+            ):
+                form.add_error(
+                    'sales_payment_amount',
+                    'Payment cannot exceed the invoice balance after return-credit adjustments.',
+                )
+                if return_to_history:
+                    messages.error(request, 'Payment cannot exceed the invoice balance after return-credit adjustments.')
+                    return redirect('customer_adv')
+            else:
+                new_payment.save()
+                invoice.sales_invoice_paid += difference
+                invoice.save()
+                messages.success(request, f"Payment updated successfully!")
+                if return_to_history:
+                    return redirect('customer_adv')
+                return redirect('sales_invoice_detail', pk=invoice_id)
     else:
         form = SalesPaymentForm(instance=payment)
+
+    if return_to_history and request.method == 'POST' and not form.is_valid():
+        messages.error(request, form.errors.as_text())
+        return redirect('customer_adv')
     
     context = {
         'form': form,
         'invoice': invoice,
         'payment': payment,
-        'balance': invoice.sales_invoice_total - invoice.sales_invoice_paid + payment.sales_payment_amount,
+        'balance': invoice.balance_due + payment.sales_payment_amount,
         'is_edit': True,
         'title': 'Edit Sales Payment'
     }
@@ -3893,10 +4430,10 @@ def delete_sales_payment(request, invoice_id, payment_id):
     payment = get_object_or_404(SalesInvoicePaid, sales_payment_id=payment_id, sales_ip_invoice_no=invoice_id)
     
     if request.method == 'POST':
-        invoice.sales_invoice_paid -= payment.sales_payment_amount
-        invoice.save()
-        
-        payment.delete()
+        with transaction.atomic():
+            if _is_customer_advance_payment(payment):
+                _restore_customer_advance_payment(payment)
+            payment.delete()
         
         messages.success(request, "Payment deleted successfully!")
         return redirect('sales_invoice_detail', pk=invoice_id)
@@ -3911,7 +4448,9 @@ def delete_sales_payment(request, invoice_id, payment_id):
 # Purchase Return views
 @login_required
 def purchase_return_list(request):
-    returns = ReturnInvoiceMaster.objects.all().order_by('-returninvoice_date')
+    returns = ReturnInvoiceMaster.objects.prefetch_related(
+        'return_payments', 'credit_adjustments'
+    ).order_by('-returninvoice_date')
     returns = apply_year_filter(returns, request, 'returninvoice_date')
     
     search_query = request.GET.get('search', '')
@@ -3983,8 +4522,51 @@ def add_purchase_return(request):
                         )
 
                 if form.is_valid():
+                    amount_received_selected = request.POST.get('amount_received') == 'on'
+                    # Refund selection takes precedence; otherwise issue the default Debit Note.
+                    credit_note_selected = not amount_received_selected
+                    try:
+                        requested_received = float(
+                            request.POST.get('amount_received_value', 0) or 0
+                        )
+                    except (TypeError, ValueError):
+                        requested_received = 0
+
+                    return_total_for_validation = float(
+                        form.cleaned_data.get('returninvoice_total') or 0
+                    )
+                    if amount_received_selected and requested_received <= 0:
+                        form.add_error(None, 'Enter the amount received from the supplier.')
+                    if (
+                        amount_received_selected
+                        and requested_received > return_total_for_validation + 0.005
+                    ):
+                        form.add_error(None, 'Amount received cannot exceed the return total.')
+                    if not amount_received_selected:
+                        requested_received = 0
+                if form.is_valid():
                     # Create return invoice
+                    if not request.POST.get('products_data'):
+                        form.add_error(None, 'Please add at least one product to the purchase return.')
+                        context = {
+                            'form': form,
+                            'preview_id': preview_id,
+                            'suppliers': SupplierMaster.objects.all().order_by('supplier_name'),
+                            'products': ProductMaster.objects.all().order_by('product_name'),
+                            'current_fy': current_fy,
+                            'fy_start': fy_start.isoformat(),
+                            'fy_end': fy_end.isoformat(),
+                            'fy_start_label': fy_start.strftime('%d-%m-%Y'),
+                            'fy_end_label': fy_end.strftime('%d-%m-%Y'),
+                            'fy_label': f'FY {current_fy}-{str(current_fy + 1)[2:]}',
+                            'title': 'Add Purchase Return with Products'
+                        }
+                        return render(request, 'returns/purchase_return_form.html', context)
                     return_invoice = form.save(commit=False)
+                    return_invoice.return_charges = float(request.POST.get('return_charges', 0) or 0)
+                    return_invoice.whole_discount_amount = float(request.POST.get('whole_discount_amount', 0) or 0)
+                    return_invoice.whole_discount_type = request.POST.get('whole_discount_type', 'percentage')
+                    return_invoice.total_tax = float(request.POST.get('total_tax', 0) or 0)
                     
                     # Use user-provided return ID, or generate a fresh unique one
                     user_return_id = request.POST.get('return_id', '').strip()
@@ -4017,8 +4599,15 @@ def add_purchase_return(request):
                             _count += 1
                     
                     return_invoice.returninvoiceid = final_return_id
-                    
-                    return_invoice.returninvoice_paid = 0
+                    return_invoice.credit_note_issued = credit_note_selected
+                    try:
+                        return_invoice.returninvoice_paid = (
+                            float(request.POST.get('amount_received_value', 0) or 0)
+                            if amount_received_selected
+                            else 0
+                        )
+                    except (TypeError, ValueError):
+                        return_invoice.returninvoice_paid = 0
                     return_invoice.save()
                     
                     # Process products data
@@ -4060,12 +4649,15 @@ def add_purchase_return(request):
                                 # Calculate total amount
                                 return_rate = float(product_data.get('return_rate', 0))
                                 return_quantity = float(product_data.get('return_quantity', 0))
+                                discount = float(product_data.get('discount', 0) or 0)
                                 cgst = float(product_data.get('cgst', 2.5))
                                 sgst = float(product_data.get('sgst', 2.5))
                                 
                                 subtotal = return_rate * return_quantity
-                                gst_amount = subtotal * (cgst + sgst) / 100
-                                total_amount = subtotal + gst_amount
+                                discount_amount = subtotal * (discount / 100) if discount else 0
+                                taxable_amount = subtotal - discount_amount
+                                gst_amount = taxable_amount * (cgst + sgst) / 100
+                                total_amount = taxable_amount + gst_amount
                                 
                                 # Create return item
                                 return_item = ReturnPurchaseMaster.objects.create(
@@ -4077,6 +4669,7 @@ def add_purchase_return(request):
                                     returnproduct_MRP=float(product_data.get('mrp', 0)),
                                     returnproduct_purchase_rate=return_rate,
                                     returnproduct_quantity=return_quantity,
+                                    returnproduct_discount=discount,
                                     returnproduct_free_qty=float(product_data.get('return_free_qty', 0)),
                                     returnproduct_cgst=cgst,
                                     returnproduct_sgst=sgst,
@@ -4114,11 +4707,13 @@ def add_purchase_return(request):
                                 return_items_created += 1
                             
                             # Update return invoice total
-                            total_items = ReturnPurchaseMaster.objects.filter(
-                                returninvoiceid=return_invoice
-                            ).aggregate(Sum('returntotal_amount'))['returntotal_amount__sum'] or 0
-                            
-                            return_invoice.returninvoice_total = total_items
+                            return_invoice.returninvoice_total, _ = _calculate_return_invoice_total(
+                                products,
+                                return_invoice.total_tax,
+                                return_invoice.return_charges,
+                                return_invoice.whole_discount_amount,
+                                'flat',
+                            )
                             return_invoice.save()
                             
                         except json.JSONDecodeError as e:
@@ -4128,7 +4723,38 @@ def add_purchase_return(request):
                             messages.error(request, f"Error processing products: {str(e)}")
                             return redirect('add_purchase_return')
                     
+                    if amount_received_selected:
+                        try:
+                            received_amount = float(
+                                request.POST.get('amount_received_value', 0) or 0
+                            )
+                        except (TypeError, ValueError):
+                            received_amount = 0
+                        return_invoice.returninvoice_paid = received_amount
+                        PurchaseReturnInvoicePaid.objects.create(
+                            pr_ip_returninvoiceid=return_invoice,
+                            pr_payment_date=return_invoice.returninvoice_date,
+                            pr_payment_amount=received_amount,
+                            pr_payment_mode='Cash',
+                            pr_payment_ref_no=f'Refund for {return_invoice.returninvoiceid}',
+                        )
+                        return_invoice.save(update_fields=['returninvoice_paid'])
+
                     success_msg = f"Purchase Return #{return_invoice.returninvoiceid} with {return_items_created} products created successfully! Stock updated."
+                    if amount_received_selected and return_invoice.credit_note_issued:
+                        credit_note_amount = max(
+                            0,
+                            float(return_invoice.returninvoice_total or 0)
+                            - float(return_invoice.returninvoice_paid or 0),
+                        )
+                        success_msg += (
+                            f' Rs.{return_invoice.returninvoice_paid} refund received '
+                            f'and Rs.{credit_note_amount:.2f} Purchase Return Debit Note issued.'
+                        )
+                    elif amount_received_selected:
+                        success_msg += ' Refund marked as received.'
+                    elif return_invoice.credit_note_issued:
+                        success_msg += ' Purchase Return Debit Note issued and available for purchase adjustment.'
                     messages.success(request, success_msg)
                     return redirect('purchase_return_detail', pk=return_invoice.returninvoiceid)
                 else:
@@ -4168,6 +4794,43 @@ def purchase_return_detail(request, pk):
     
     # Calculate totals
     items_total = return_items.aggregate(Sum('returntotal_amount'))['returntotal_amount__sum'] or 0
+    product_wise_discount_total = 0
+    taxable_amount_total = 0
+    total_cgst_amount = 0
+    total_sgst_amount = 0
+
+    for item in return_items:
+        rate = float(item.returnproduct_purchase_rate or 0)
+        qty = float(item.returnproduct_quantity or 0)
+        discount = float(item.returnproduct_discount or 0)
+        cgst = float(item.returnproduct_cgst or 0)
+        sgst = float(item.returnproduct_sgst or 0)
+
+        base_amount = rate * qty
+        discount_amount = base_amount * (discount / 100) if discount else 0
+        taxable_amount = base_amount - discount_amount
+        cgst_amount = taxable_amount * (cgst / 100)
+        sgst_amount = taxable_amount * (sgst / 100)
+
+        product_wise_discount_total += discount_amount
+        taxable_amount_total += taxable_amount
+        total_cgst_amount += cgst_amount
+        total_sgst_amount += sgst_amount
+
+    whole_discount_total = float(return_invoice.whole_discount_amount or 0)
+    return_charges_total = float(return_invoice.return_charges or 0)
+    total_tax_value = float(
+        return_invoice.total_tax
+        if return_invoice.total_tax is not None
+        else total_cgst_amount + total_sgst_amount
+    )
+    credit_adjusted_amount = return_invoice.credit_adjustments.aggregate(
+        total=Sum('amount')
+    )['total'] or 0
+    recorded_refunds = return_invoice.return_payments.aggregate(
+        total=Sum('pr_payment_amount')
+    )['total'] or 0
+    refunded_amount = max(return_invoice.returninvoice_paid, recorded_refunds)
     
     # Get suppliers and products for edit modal
     suppliers = SupplierMaster.objects.all().order_by('supplier_name')
@@ -4177,17 +4840,240 @@ def purchase_return_detail(request, pk):
         'return_invoice': return_invoice,
         'return_items': return_items,
         'items_total': items_total,
+        'product_wise_discount_total': product_wise_discount_total,
+        'taxable_amount_total': taxable_amount_total,
+        'total_cgst_amount': total_cgst_amount,
+        'total_sgst_amount': total_sgst_amount,
+        'total_tax_value': total_tax_value,
+        'total_tax_is_manual': abs(total_tax_value - (total_cgst_amount + total_sgst_amount)) > 0.005,
+        'whole_discount_total': whole_discount_total,
+        'return_charges_total': return_charges_total,
+        'credit_adjusted_amount': credit_adjusted_amount,
+        'refunded_amount': refunded_amount,
         'suppliers': suppliers,
         'products': products,
         'title': f'Purchase Return #{return_invoice.returninvoiceid}'
     }
     return render(request, 'returns/purchase_return_detail.html', context)
 
+
+def _calculate_return_invoice_total(products, total_tax, charges, whole_discount_value, whole_discount_type):
+    taxable_amount = 0
+    calculated_tax = 0
+
+    for product_data in products:
+        rate = max(0, float(product_data.get('return_rate', 0) or 0))
+        quantity = max(0, float(product_data.get('return_quantity', 0) or 0))
+        discount = max(0, float(product_data.get('discount', 0) or 0))
+        cgst = max(0, float(product_data.get('cgst', 2.5) or 0))
+        sgst = max(0, float(product_data.get('sgst', 2.5) or 0))
+
+        subtotal = rate * quantity
+        discounted_amount = subtotal * (1 - min(discount, 100) / 100)
+        taxable_amount += discounted_amount
+        calculated_tax += discounted_amount * (cgst + sgst) / 100
+
+    charges = max(0, float(charges or 0))
+    discount_base = taxable_amount + calculated_tax + charges
+    whole_discount_value = max(0, float(whole_discount_value or 0))
+    if whole_discount_type == 'percentage':
+        whole_discount_amount = min(discount_base, discount_base * whole_discount_value / 100)
+    else:
+        whole_discount_amount = min(discount_base, whole_discount_value)
+
+    total = max(0, taxable_amount + max(0, float(total_tax or 0)) + charges - whole_discount_amount)
+    return round(total, 2), whole_discount_amount
+
+
+def _parse_return_settlement_values(
+    data,
+    total_amount,
+    applied_credit,
+    refund_label,
+    credit_note_label,
+):
+    cent = Decimal('0.01')
+    total = Decimal(str(total_amount or 0)).quantize(
+        cent, rounding=ROUND_HALF_UP
+    )
+    applied = Decimal(str(applied_credit or 0)).quantize(
+        cent, rounding=ROUND_HALF_UP
+    )
+    refund_selected = data.get('refund_selected') is True
+    credit_note_selected = data.get('credit_note_issued') is True
+    if refund_selected:
+        try:
+            refund_amount = Decimal(
+                str(data.get('refund_amount', '0') or '0')
+            ).quantize(cent, rounding=ROUND_HALF_UP)
+        except (InvalidOperation, TypeError, ValueError):
+            raise ValueError(f'Enter a valid {refund_label.lower()} amount.')
+        if not refund_amount.is_finite() or refund_amount <= 0:
+            raise ValueError(f'Enter the {refund_label.lower()} amount.')
+        if refund_amount > total + Decimal('0.005'):
+            raise ValueError(
+                f'{refund_label} cannot exceed the return total.'
+            )
+    else:
+        refund_amount = Decimal('0.00')
+
+    if applied > 0 and not credit_note_selected:
+        raise ValueError(
+            f'The {credit_note_label.lower()} cannot be cancelled after it has been applied.'
+        )
+    if refund_amount + applied > total + Decimal('0.005'):
+        raise ValueError(
+            'Return total cannot be less than the refund and credit already applied.'
+        )
+    if (
+        refund_selected
+        and credit_note_selected
+        and refund_amount >= total - Decimal('0.005')
+    ):
+        raise ValueError(
+            'Refund amount must leave a positive amount for the selected credit note.'
+        )
+    return refund_amount, credit_note_selected
+
+
+def _sync_purchase_return_refund_payments(return_invoice, refund_amount):
+    remaining = refund_amount
+    payments = list(
+        PurchaseReturnInvoicePaid.objects.select_for_update().filter(
+            pr_ip_returninvoiceid=return_invoice
+        ).order_by('pr_payment_date', 'pr_payment_id')
+    )
+    for payment in payments:
+        existing_amount = Decimal(str(payment.pr_payment_amount or 0)).quantize(
+            Decimal('0.01'), rounding=ROUND_HALF_UP
+        )
+        allocated = min(existing_amount, remaining)
+        if allocated <= 0:
+            payment.delete()
+        else:
+            if allocated != existing_amount:
+                payment.pr_payment_amount = float(allocated)
+                payment.save(update_fields=['pr_payment_amount'])
+            remaining -= allocated
+
+    if remaining > Decimal('0.005'):
+        PurchaseReturnInvoicePaid.objects.create(
+            pr_ip_returninvoiceid=return_invoice,
+            pr_payment_date=timezone.localdate(),
+            pr_payment_amount=float(remaining),
+            pr_payment_mode='Cash',
+            pr_payment_ref_no=f'Refund for {return_invoice.returninvoiceid}',
+        )
+    return_invoice.returninvoice_paid = float(refund_amount)
+
+
+def _sync_sales_return_refund_payments(return_invoice, refund_amount):
+    remaining = refund_amount
+    payments = list(
+        ReturnSalesInvoicePaid.objects.select_for_update().filter(
+            return_sales_ip_invoice_no=return_invoice
+        ).order_by('return_sales_payment_date', 'return_sales_payment_id')
+    )
+    for payment in payments:
+        existing_amount = Decimal(
+            str(payment.return_sales_payment_amount or 0)
+        ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        allocated = min(existing_amount, remaining)
+        if allocated <= 0:
+            payment.delete()
+        else:
+            if allocated != existing_amount:
+                payment.return_sales_payment_amount = float(allocated)
+                payment.save(update_fields=['return_sales_payment_amount'])
+            remaining -= allocated
+
+    if remaining > Decimal('0.005'):
+        ReturnSalesInvoicePaid.objects.create(
+            return_sales_ip_invoice_no=return_invoice,
+            return_sales_payment_date=timezone.now(),
+            return_sales_payment_amount=float(remaining),
+            return_sales_payment_mode='Cash',
+            return_sales_payment_ref_no='',
+        )
+    return_invoice.return_sales_invoice_paid = float(refund_amount)
+
+
+@login_required
+def update_purchase_return_settlement_api(request):
+    if request.method != 'POST':
+        return JsonResponse(
+            {'success': False, 'error': 'Method not allowed'},
+            status=405,
+        )
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'success': False, 'error': 'Invalid JSON data'},
+            status=400,
+        )
+    return_id = data.get('return_id')
+    if not return_id:
+        return JsonResponse(
+            {'success': False, 'error': 'Return ID is required.'},
+            status=400,
+        )
+
+    try:
+        with transaction.atomic():
+            return_invoice = get_object_or_404(
+                ReturnInvoiceMaster.objects.select_for_update(),
+                returninvoiceid=return_id,
+            )
+            applied_credit = ReturnCreditAdjustment.objects.filter(
+                return_invoice=return_invoice
+            ).aggregate(total=Sum('amount'))['total'] or 0
+            refund_amount, credit_note_selected = _parse_return_settlement_values(
+                data,
+                return_invoice.returninvoice_total,
+                applied_credit,
+                'Refund received from supplier',
+                'Purchase Return Debit Note',
+            )
+            return_invoice.credit_note_issued = credit_note_selected
+            _sync_purchase_return_refund_payments(
+                return_invoice,
+                refund_amount,
+            )
+            return_invoice.save(
+                update_fields=['returninvoice_paid', 'credit_note_issued']
+            )
+    except ValueError as exc:
+        return JsonResponse(
+            {'success': False, 'error': str(exc)},
+            status=400,
+        )
+
+    return JsonResponse({
+        'success': True,
+        'refund_received': f'{float(refund_amount):.2f}',
+        'credit_note_issued': credit_note_selected,
+        'credit_available': f'{float(return_invoice.balance_due):.2f}',
+    })
+
+
 @login_required
 def edit_purchase_return(request, pk):
     return_invoice = get_object_or_404(ReturnInvoiceMaster, returninvoiceid=pk)
     
     if request.method == 'POST':
+        if (
+            ReturnCreditAdjustment.objects.filter(return_invoice=return_invoice).exists()
+            or return_invoice.returninvoice_paid > 0
+            or PurchaseReturnInvoicePaid.objects.filter(
+                pr_ip_returninvoiceid=return_invoice
+            ).exists()
+        ):
+            messages.error(
+                request,
+                'This purchase return already has a refund or credit settlement and cannot be edited.',
+            )
+            return redirect('purchase_return_detail', pk=pk)
         try:
             # Update basic return details
             return_invoice.returnsupplierid_id = request.POST.get('supplier_id')
@@ -4257,7 +5143,7 @@ def edit_purchase_return(request, pk):
                         total_items += item_total
                     
                     # Update return invoice total
-                    return_invoice.returninvoice_total = total_items + return_invoice.return_charges
+                    return_invoice.returninvoice_total = round(total_items + return_invoice.return_charges - (return_invoice.whole_discount_amount or 0), 2)
                     
                 except json.JSONDecodeError:
                     pass
@@ -4282,9 +5168,47 @@ def update_purchase_return_api(request):
     try:
         data = json.loads(request.body)
         return_id = data.get('return_id')
-        new_return_id = data.get('new_return_id', '').strip()
+        new_return_id = (data.get('new_return_id') or '').strip()
+        products = data.get('products', [])
+        return_charges = float(data.get('return_charges', 0) or 0)
+        total_tax = float(data.get('total_tax', 0) or 0)
+        whole_discount_type = data.get('whole_discount_type', 'percentage')
+        whole_discount_input = float(data.get('whole_discount_amount', 0) or 0)
+        if whole_discount_type not in {'flat', 'percentage'}:
+            return JsonResponse({'success': False, 'error': 'Invalid whole discount type'}, status=400)
+        calculated_total, whole_discount_amount = _calculate_return_invoice_total(
+            products, total_tax, return_charges, whole_discount_input, whole_discount_type
+        )
         
         return_invoice = get_object_or_404(ReturnInvoiceMaster, returninvoiceid=return_id)
+        target_supplier_id = data.get('supplier_id') or return_invoice.returnsupplierid_id
+        applied_credit = ReturnCreditAdjustment.objects.filter(
+            return_invoice=return_invoice
+        ).aggregate(total=Sum('amount'))['total'] or 0
+        recorded_refunds = PurchaseReturnInvoicePaid.objects.filter(
+            pr_ip_returninvoiceid=return_invoice
+        ).aggregate(total=Sum('pr_payment_amount'))['total'] or 0
+        settled_credit = max(
+            float(return_invoice.returninvoice_paid or 0),
+            float(recorded_refunds),
+        ) + float(applied_credit)
+        if calculated_total + 0.005 < settled_credit:
+            return JsonResponse({
+                'success': False,
+                'error': 'Return total cannot be reduced below its refunded and adjusted amount.',
+            }, status=400)
+        has_settlements = (
+            ReturnCreditAdjustment.objects.filter(return_invoice=return_invoice).exists()
+            or float(return_invoice.returninvoice_paid or 0) > 0
+            or PurchaseReturnInvoicePaid.objects.filter(
+                pr_ip_returninvoiceid=return_invoice
+            ).exists()
+        )
+        if has_settlements and str(target_supplier_id) != str(return_invoice.returnsupplierid_id):
+            return JsonResponse({
+                'success': False,
+                'error': 'Supplier cannot be changed after this return has been refunded or adjusted.',
+            }, status=400)
         
         # Handle Return ID rename
         if new_return_id and new_return_id != return_id:
@@ -4301,19 +5225,23 @@ def update_purchase_return_api(request):
                         returninvoiceid=new_return_id,
                         returninvoice_date=data.get('return_date') or return_invoice.returninvoice_date,
                         returnsupplierid_id=data.get('supplier_id') or return_invoice.returnsupplierid_id,
-                        return_charges=float(data.get('return_charges', 0)),
-                        returninvoice_total=return_invoice.returninvoice_total,
+                        return_charges=return_charges,
+                        whole_discount_amount=whole_discount_amount,
+                        whole_discount_type=whole_discount_type,
+                        total_tax=total_tax,
+                        returninvoice_total=calculated_total,
                         returninvoice_paid=return_invoice.returninvoice_paid,
                     )
                     ReturnPurchaseMaster.objects.filter(returninvoiceid=return_invoice).update(returninvoiceid=new_invoice)
                     PurchaseReturnInvoicePaid.objects.filter(pr_ip_returninvoiceid=return_invoice).update(pr_ip_returninvoiceid=new_invoice)
+                    ReturnCreditAdjustment.objects.filter(
+                        return_invoice=return_invoice
+                    ).update(return_invoice=new_invoice)
                     return_invoice.delete()
                     
-                    products = data.get('products', [])
                     if products:
                         ReturnPurchaseMaster.objects.filter(returninvoiceid=new_invoice).delete()
-                        total_items = _create_return_items(new_invoice, products)
-                        new_invoice.returninvoice_total = total_items + new_invoice.return_charges
+                        _create_return_items(new_invoice, products)
                         new_invoice.save()
             finally:
                 with connection.cursor() as cursor:
@@ -4322,14 +5250,18 @@ def update_purchase_return_api(request):
             return JsonResponse({'success': True, 'message': f'Purchase Return updated to #{new_return_id}!', 'new_return_id': new_return_id})
         
         # No ID change — normal update
-        return_invoice.returnsupplierid_id = data.get('supplier_id')
-        return_invoice.returninvoice_date = data.get('return_date')
-        return_invoice.return_charges = float(data.get('return_charges', 0))
-        
-        ReturnPurchaseMaster.objects.filter(returninvoiceid=return_invoice).delete()
-        total_items = _create_return_items(return_invoice, data.get('products', []))
-        return_invoice.returninvoice_total = total_items + return_invoice.return_charges
-        return_invoice.save()
+        with transaction.atomic():
+            return_invoice.returnsupplierid_id = data.get('supplier_id') or return_invoice.returnsupplierid_id
+            return_invoice.returninvoice_date = data.get('return_date') or return_invoice.returninvoice_date
+            return_invoice.return_charges = return_charges
+            return_invoice.whole_discount_amount = whole_discount_amount
+            return_invoice.whole_discount_type = whole_discount_type
+            return_invoice.total_tax = total_tax
+
+            ReturnPurchaseMaster.objects.filter(returninvoiceid=return_invoice).delete()
+            _create_return_items(return_invoice, products)
+            return_invoice.returninvoice_total = calculated_total
+            return_invoice.save()
         
         return JsonResponse({'success': True, 'message': f'Purchase Return #{return_invoice.returninvoiceid} updated successfully!'})
         
@@ -4349,10 +5281,13 @@ def _create_return_items(return_invoice, products):
             continue
         return_rate = float(product_data.get('return_rate', 0))
         return_quantity = float(product_data.get('return_quantity', 1))
+        discount = float(product_data.get('discount', 0) or 0)
         cgst = float(product_data.get('cgst', 2.5))
         sgst = float(product_data.get('sgst', 2.5))
         subtotal = return_rate * return_quantity
-        item_total = round(subtotal + (subtotal * cgst / 100) + (subtotal * sgst / 100), 2)
+        discount_amount = subtotal * (discount / 100) if discount else 0
+        taxable_amount = subtotal - discount_amount
+        item_total = round(taxable_amount + (taxable_amount * cgst / 100) + (taxable_amount * sgst / 100), 2)
         expiry_date = product_data.get('expiry', '')
         if expiry_date:
             try:
@@ -4374,6 +5309,7 @@ def _create_return_items(return_invoice, products):
             returnproduct_MRP=float(product_data.get('mrp', 0)),
             returnproduct_purchase_rate=return_rate,
             returnproduct_quantity=return_quantity,
+            returnproduct_discount=float(product_data.get('discount', 0) or 0),
             returnproduct_free_qty=float(product_data.get('return_free_qty', 0)),
             returnproduct_cgst=cgst,
             returnproduct_sgst=sgst,
@@ -4394,7 +5330,16 @@ def delete_purchase_return(request, pk):
     if request.method == 'POST':
         return_id = return_invoice.returninvoiceid  # Store ID before deletion
         try:
-            return_invoice.delete()
+            with transaction.atomic():
+                ReturnCreditAdjustment.objects.filter(
+                    return_invoice=return_invoice
+                ).delete()
+                PurchaseReturnInvoicePaid.objects.filter(
+                    pr_ip_returninvoiceid=return_invoice
+                ).delete()
+                return_invoice.returninvoice_paid = 0
+                return_invoice.save(update_fields=['returninvoice_paid'])
+                return_invoice.delete()
             messages.success(request, f"Purchase Return #{return_id} deleted successfully!")
         except Exception as e:
             messages.error(request, f"Cannot delete return. Error: {str(e)}")
@@ -4409,6 +5354,15 @@ def delete_purchase_return(request, pk):
 @login_required
 def add_purchase_return_item(request, return_id):
     return_invoice = get_object_or_404(ReturnInvoiceMaster, returninvoiceid=return_id)
+    if (
+        ReturnCreditAdjustment.objects.filter(return_invoice=return_invoice).exists()
+        or return_invoice.returninvoice_paid > 0
+        or PurchaseReturnInvoicePaid.objects.filter(
+            pr_ip_returninvoiceid=return_invoice
+        ).exists()
+    ):
+        messages.error(request, "Items cannot be changed after this return has been refunded or adjusted.")
+        return redirect('purchase_return_detail', pk=return_id)
     
     if request.method == 'POST':
         form = PurchaseReturnForm(request.POST)
@@ -4426,7 +5380,7 @@ def add_purchase_return_item(request, return_id):
                 returninvoiceid=return_invoice
             ).aggregate(Sum('returntotal_amount'))['returntotal_amount__sum'] or 0
             
-            return_invoice.returninvoice_total = total_items + return_invoice.return_charges
+            return_invoice.returninvoice_total = round(total_items + return_invoice.return_charges - (return_invoice.whole_discount_amount or 0), 2)
             return_invoice.save()
             
             messages.success(request, f"Return item for {return_item.returnproductid.product_name} added successfully!")
@@ -4445,6 +5399,15 @@ def add_purchase_return_item(request, return_id):
 def edit_purchase_return_item(request, return_id, item_id):
     return_invoice = get_object_or_404(ReturnInvoiceMaster, returninvoiceid=return_id)
     return_item = get_object_or_404(ReturnPurchaseMaster, returnpurchaseid=item_id)
+    if (
+        ReturnCreditAdjustment.objects.filter(return_invoice=return_invoice).exists()
+        or return_invoice.returninvoice_paid > 0
+        or PurchaseReturnInvoicePaid.objects.filter(
+            pr_ip_returninvoiceid=return_invoice
+        ).exists()
+    ):
+        messages.error(request, "Items cannot be changed after this return has been refunded or adjusted.")
+        return redirect('purchase_return_detail', pk=return_id)
     
     if return_item.returninvoiceid.returninvoiceid != return_invoice.returninvoiceid:
         messages.error(request, "This return item does not belong to the specified return.")
@@ -4462,7 +5425,7 @@ def edit_purchase_return_item(request, return_id, item_id):
                 returninvoiceid=return_invoice
             ).aggregate(Sum('returntotal_amount'))['returntotal_amount__sum'] or 0
             
-            return_invoice.returninvoice_total = total_items + return_invoice.return_charges
+            return_invoice.returninvoice_total = round(total_items + return_invoice.return_charges - (return_invoice.whole_discount_amount or 0), 2)
             return_invoice.save()
             
             messages.success(request, f"Return item for {return_item.returnproductid.product_name} updated successfully!")
@@ -4483,6 +5446,15 @@ def edit_purchase_return_item(request, return_id, item_id):
 def delete_purchase_return_item(request, return_id, item_id):
     return_invoice = get_object_or_404(ReturnInvoiceMaster, returninvoiceid=return_id)
     return_item = get_object_or_404(ReturnPurchaseMaster, returnpurchaseid=item_id)
+    if (
+        ReturnCreditAdjustment.objects.filter(return_invoice=return_invoice).exists()
+        or return_invoice.returninvoice_paid > 0
+        or PurchaseReturnInvoicePaid.objects.filter(
+            pr_ip_returninvoiceid=return_invoice
+        ).exists()
+    ):
+        messages.error(request, "Items cannot be changed after this return has been refunded or adjusted.")
+        return redirect('purchase_return_detail', pk=return_id)
     
     if return_item.returninvoiceid.returninvoiceid != return_invoice.returninvoiceid:
         messages.error(request, "This return item does not belong to the specified return.")
@@ -4502,7 +5474,7 @@ def delete_purchase_return_item(request, return_id, item_id):
                 returninvoiceid=return_invoice
             ).aggregate(Sum('returntotal_amount'))['returntotal_amount__sum'] or 0
             
-            return_invoice.returninvoice_total = total_items + return_invoice.return_charges
+            return_invoice.returninvoice_total = round(total_items + return_invoice.return_charges - (return_invoice.whole_discount_amount or 0), 2)
             return_invoice.save()
             
             messages.success(request, f"Purchase Return item for {product_name} deleted successfully!")
@@ -4558,6 +5530,7 @@ def sales_return_list(request):
 def add_sales_return(request):
     from datetime import datetime
     import json
+    from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
     from django.db import transaction
     from .year_filter_utils import get_current_financial_year, is_date_in_financial_year
     current_fy = request.session.get('selected_year', get_current_financial_year())
@@ -4619,9 +5592,12 @@ def add_sales_return(request):
                     )
                     return redirect('add_sales_return')
                 
-                # Get charges
-                additional_charges = float(request.POST.get('return_sales_charges', 0))
-                transport_charges = float(request.POST.get('transport_charges', 0))
+                # Get charges and whole-discount/tax values for persistence
+                additional_charges = float(request.POST.get('return_sales_charges', 0) or 0)
+                transport_charges = float(request.POST.get('transport_charges', 0) or 0)
+                whole_discount_amount = float(request.POST.get('whole_discount_amount', 0) or 0)
+                whole_discount_type = request.POST.get('whole_discount_type', 'percentage')
+                total_tax = float(request.POST.get('total_tax', 0) or 0)
                 
                 # Use user-provided return ID, or generate a fresh unique one
                 user_return_id = request.POST.get('return_id', '').strip()
@@ -4646,22 +5622,31 @@ def add_sales_return(request):
                         if not ReturnSalesInvoiceMaster.objects.filter(return_sales_invoice_no=final_return_id).exists():
                             break
                         _c += 1
+
+                products_data = request.POST.get('products_data')
+                if not products_data:
+                    raise ValueError('Please add at least one product to the sales return.')
                 
                 # Create return invoice
+                refund_selected = request.POST.get('amount_refunded') == 'on'
+                credit_note_selected = not refund_selected
                 return_invoice = ReturnSalesInvoiceMaster.objects.create(
                     return_sales_invoice_no=final_return_id,
                     return_sales_invoice_date=return_date,
                     return_sales_customerid_id=request.POST.get('return_sales_customerid'),
                     return_sales_charges=additional_charges,
                     transport_charges=transport_charges,
+                    whole_discount_amount=whole_discount_amount,
+                    whole_discount_type=whole_discount_type,
+                    total_tax=total_tax,
                     return_sales_invoice_total=0,  # Will be calculated
-                    return_sales_invoice_paid=0
+                    return_sales_invoice_paid=0,
+                    credit_note_issued=credit_note_selected,
                 )
                 
                 # Process products data
                 products_data = request.POST.get('products_data')
                 return_items_created = 0
-                total_amount = 0
                 
                 if products_data:
                     try:
@@ -4685,7 +5670,7 @@ def add_sales_return(request):
                             sgst = float(product_data.get('sgst', 2.5))
                             
                             base_price = return_rate * return_quantity
-                            discounted_amount = base_price - discount
+                            discounted_amount = base_price * (1 - (discount / 100)) if discount else base_price
                             item_total = discounted_amount + (discounted_amount * (cgst + sgst) / 100)
                             
                             # Convert expiry date format
@@ -4722,7 +5707,7 @@ def add_sales_return(request):
                                 return_sale_quantity=return_quantity,
                                 return_sale_free_qty=float(product_data.get('return_free_qty', 0)),
                                 return_sale_discount=discount,
-                                return_sale_calculation_mode='flat',
+                                return_sale_calculation_mode='percentage',
                                 return_sale_cgst=cgst,
                                 return_sale_sgst=sgst,
                                 return_sale_total_amount=item_total,
@@ -4755,11 +5740,43 @@ def add_sales_return(request):
                                 print(f"🔥 {error_msg}")
                                 messages.error(request, error_msg)
                             
-                            total_amount += item_total
                             return_items_created += 1
                         
-                        # Update return invoice total (products + additional charges + transport charges)
-                        return_invoice.return_sales_invoice_total = total_amount + return_invoice.return_sales_charges + return_invoice.transport_charges
+                        # Update return invoice total (products + additional charges + transport charges - whole discount)
+                        return_invoice.return_sales_invoice_total, _ = _calculate_return_invoice_total(
+                            products,
+                            return_invoice.total_tax,
+                            return_invoice.return_sales_charges + return_invoice.transport_charges,
+                            return_invoice.whole_discount_amount,
+                            whole_discount_type,
+                        )
+                        return_total = Decimal(str(
+                            return_invoice.return_sales_invoice_total or 0
+                        )).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                        try:
+                            refund_amount = Decimal(
+                                request.POST.get('amount_refunded_value', '0') or '0'
+                            ).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+                        except (InvalidOperation, TypeError, ValueError):
+                            raise ValueError('Enter a valid customer refund amount.')
+                        if not refund_selected:
+                            refund_amount = Decimal('0.00')
+                        elif refund_amount <= 0:
+                            raise ValueError('Enter the amount refunded to the customer.')
+                        if refund_amount < 0 or refund_amount > return_total:
+                            raise ValueError('Customer refund cannot exceed the sales return total.')
+                        if refund_amount > 0:
+                            refund_date = timezone.make_aware(
+                                datetime.combine(return_date, datetime.min.time())
+                            )
+                            ReturnSalesInvoicePaid.objects.create(
+                                return_sales_ip_invoice_no=return_invoice,
+                                return_sales_payment_date=refund_date,
+                                return_sales_payment_amount=float(refund_amount),
+                                return_sales_payment_mode='Cash',
+                                return_sales_payment_ref_no='',
+                            )
+                            return_invoice.return_sales_invoice_paid = float(refund_amount)
                         return_invoice.save()
                         
                     except json.JSONDecodeError as e:
@@ -4798,6 +5815,39 @@ def sales_return_detail(request, pk):
     
     # Calculate totals
     items_total = return_items.aggregate(Sum('return_sale_total_amount'))['return_sale_total_amount__sum'] or 0
+    product_wise_discount_total = 0
+    taxable_amount_total = 0
+    total_cgst_amount = 0
+    total_sgst_amount = 0
+
+    for item in return_items:
+        rate = float(item.return_sale_rate or 0)
+        qty = float(item.return_sale_quantity or 0)
+        discount = float(item.return_sale_discount or 0)
+        cgst = float(item.return_sale_cgst or 0)
+        sgst = float(item.return_sale_sgst or 0)
+
+        base_amount = rate * qty
+        discount_amount = base_amount * (discount / 100) if discount else 0
+        taxable_amount = base_amount - discount_amount
+        cgst_amount = taxable_amount * (cgst / 100)
+        sgst_amount = taxable_amount * (sgst / 100)
+
+        product_wise_discount_total += discount_amount
+        taxable_amount_total += taxable_amount
+        total_cgst_amount += cgst_amount
+        total_sgst_amount += sgst_amount
+
+    whole_discount_total = float(return_invoice.whole_discount_amount or 0)
+    charges_total = float(return_invoice.return_sales_charges or 0) + float(return_invoice.transport_charges or 0)
+    credit_adjusted_amount = return_invoice.credit_adjustments.aggregate(
+        total=Sum('amount')
+    )['total'] or 0
+    total_tax_value = float(
+        return_invoice.total_tax
+        if return_invoice.total_tax is not None
+        else total_cgst_amount + total_sgst_amount
+    )
     
     # Get customers and products for edit modal
     customers = CustomerMaster.objects.all().order_by('customer_name')
@@ -4808,6 +5858,15 @@ def sales_return_detail(request, pk):
         'return_items': return_items,
         'payments': payments,
         'items_total': items_total,
+        'product_wise_discount_total': product_wise_discount_total,
+        'taxable_amount_total': taxable_amount_total,
+        'total_cgst_amount': total_cgst_amount,
+        'total_sgst_amount': total_sgst_amount,
+        'total_tax_value': total_tax_value,
+        'total_tax_is_manual': abs(total_tax_value - (total_cgst_amount + total_sgst_amount)) > 0.005,
+        'whole_discount_total': whole_discount_total,
+        'charges_total': charges_total,
+        'credit_adjusted_amount': credit_adjusted_amount,
         'customers': customers,
         'products': products,
         'title': f'Sales Return #{return_invoice.return_sales_invoice_no}'
@@ -4821,6 +5880,12 @@ def delete_sales_return(request, pk):
         return redirect('sales_return_list')
     
     return_invoice = get_object_or_404(ReturnSalesInvoiceMaster, return_sales_invoice_no=pk)
+    if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+        messages.error(
+            request,
+            'A refunded or adjusted sales return cannot be deleted. Reverse its refund or invoice adjustment first.',
+        )
+        return redirect('sales_return_list')
     
     if request.method == 'POST':
         return_id = return_invoice.return_sales_invoice_no  # Store ID before deletion
@@ -4840,6 +5905,9 @@ def delete_sales_return(request, pk):
 @login_required
 def add_sales_return_item(request, return_id):
     return_invoice = get_object_or_404(ReturnSalesInvoiceMaster, return_sales_invoice_no=return_id)
+    if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+        messages.error(request, "Items cannot be added after a refund or return credit has been applied.")
+        return redirect('sales_return_detail', pk=return_id)
     
     if request.method == 'POST':
         form = SalesReturnForm(request.POST)
@@ -4857,11 +5925,9 @@ def add_sales_return_item(request, return_id):
             # Calculate total amount
             base_price = return_item.return_sale_rate * return_item.return_sale_quantity
             
-            # Apply discount
-            if return_item.return_sale_calculation_mode == 'flat':
-                discounted_amount = base_price - return_item.return_sale_discount
-            else:
-                discounted_amount = base_price * (1 - (return_item.return_sale_discount / 100))
+            # Product-wise discount is percentage-based only
+            discounted_amount = base_price * (1 - (return_item.return_sale_discount / 100))
+            return_item.return_sale_calculation_mode = 'percentage'
             
             # Add GST
             return_item.return_sale_total_amount = discounted_amount * (1 + (return_item.return_sale_igst / 100))
@@ -4872,7 +5938,10 @@ def add_sales_return_item(request, return_id):
                 return_sales_invoice_no=return_invoice
             ).aggregate(Sum('return_sale_total_amount'))['return_sale_total_amount__sum'] or 0
             
-            return_invoice.return_sales_invoice_total = total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0)
+            return_invoice.return_sales_invoice_total = round(
+                total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0) - (return_invoice.whole_discount_amount or 0),
+                2,
+            )
             return_invoice.save()
             
             messages.success(request, f"Return item for {return_item.return_product_name} added successfully!")
@@ -4895,6 +5964,9 @@ def edit_sales_return_item(request, return_id, item_id):
     if return_item.return_sales_invoice_no.return_sales_invoice_no != return_invoice.return_sales_invoice_no:
         messages.error(request, "This return item does not belong to the specified return.")
         return redirect('sales_return_detail', pk=return_id)
+    if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+        messages.error(request, "Items cannot be edited after a refund or return credit has been applied.")
+        return redirect('sales_return_detail', pk=return_id)
     
     if request.method == 'POST':
         form = SalesReturnForm(request.POST, instance=return_item)
@@ -4910,11 +5982,9 @@ def edit_sales_return_item(request, return_id, item_id):
             # Calculate total amount
             base_price = return_item.return_sale_rate * return_item.return_sale_quantity
             
-            # Apply discount
-            if return_item.return_sale_calculation_mode == 'flat':
-                discounted_amount = base_price - return_item.return_sale_discount
-            else:
-                discounted_amount = base_price * (1 - (return_item.return_sale_discount / 100))
+            # Product-wise discount is percentage-based only
+            discounted_amount = base_price * (1 - (return_item.return_sale_discount / 100))
+            return_item.return_sale_calculation_mode = 'percentage'
             
             # Add GST
             return_item.return_sale_total_amount = discounted_amount * (1 + (return_item.return_sale_igst / 100))
@@ -4925,7 +5995,10 @@ def edit_sales_return_item(request, return_id, item_id):
                 return_sales_invoice_no=return_invoice
             ).aggregate(Sum('return_sale_total_amount'))['return_sale_total_amount__sum'] or 0
             
-            return_invoice.return_sales_invoice_total = total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0)
+            return_invoice.return_sales_invoice_total = round(
+                total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0) - (return_invoice.whole_discount_amount or 0),
+                2,
+            )
             return_invoice.save()
             
             messages.success(request, f"Return item for {return_item.return_product_name} updated successfully!")
@@ -4954,6 +6027,9 @@ def delete_sales_return_item(request, return_id, item_id):
     if not request.user.user_type.lower() in ['admin']:
         messages.error(request, "You don't have permission to perform this action.")
         return redirect('sales_return_detail', pk=return_id)
+    if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+        messages.error(request, "Items cannot be deleted after a refund or return credit has been applied.")
+        return redirect('sales_return_detail', pk=return_id)
     
     if request.method == 'POST':
         product_name = return_item.return_product_name or 'Unknown Product'
@@ -4965,7 +6041,10 @@ def delete_sales_return_item(request, return_id, item_id):
                 return_sales_invoice_no=return_invoice
             ).aggregate(Sum('return_sale_total_amount'))['return_sale_total_amount__sum'] or 0
             
-            return_invoice.return_sales_invoice_total = total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0)
+            return_invoice.return_sales_invoice_total = round(
+                total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0) - (return_invoice.whole_discount_amount or 0),
+                2,
+            )
             return_invoice.save()
             
             messages.success(request, f"Sales Return item for {product_name} deleted successfully!")
@@ -5284,7 +6363,7 @@ def add_sales_return_payment(request, return_id):
             payment.return_sales_ip_invoice_no = return_invoice
             
             # Check if payment amount is valid
-            if payment.return_sales_payment_amount > (return_invoice.return_sales_invoice_total - return_invoice.return_sales_invoice_paid):
+            if payment.return_sales_payment_amount > return_invoice.balance_due:
                 messages.error(request, "Payment amount cannot exceed the remaining balance.")
                 return redirect('add_sales_return_payment', return_id=return_id)
             
@@ -5302,7 +6381,7 @@ def add_sales_return_payment(request, return_id):
     context = {
         'form': form,
         'return_invoice': return_invoice,
-        'balance': return_invoice.return_sales_invoice_total - return_invoice.return_sales_invoice_paid,
+        'balance': return_invoice.balance_due,
         'title': 'Add Sales Return Payment'
     }
     return render(request, 'returns/sales_return_payment_form.html', context)
@@ -5320,7 +6399,7 @@ def edit_sales_return_payment(request, return_id, payment_id):
             new_payment = form.save(commit=False)
             difference = new_payment.return_sales_payment_amount - original_amount
             
-            if return_invoice.return_sales_invoice_paid + difference > return_invoice.return_sales_invoice_total:
+            if new_payment.return_sales_payment_amount > return_invoice.balance_due + original_amount:
                 messages.error(request, "Payment amount cannot exceed the return total.")
                 return redirect('edit_sales_return_payment', return_id=return_id, payment_id=payment_id)
             
@@ -5338,7 +6417,7 @@ def edit_sales_return_payment(request, return_id, payment_id):
         'form': form,
         'return_invoice': return_invoice,
         'payment': payment,
-        'balance': return_invoice.return_sales_invoice_total - return_invoice.return_sales_invoice_paid + payment.return_sales_payment_amount,
+        'balance': return_invoice.balance_due + payment.return_sales_payment_amount,
         'is_edit': True,
         'title': 'Edit Sales Return Payment'
     }
@@ -5352,14 +6431,28 @@ def update_sales_return_api(request):
     try:
         data = json.loads(request.body)
         return_id = data.get('return_id')
-        new_return_id = data.get('new_return_id', '').strip()
+        new_return_id = (data.get('new_return_id') or '').strip()
         customer_id = data.get('customer_id')
         return_date = data.get('return_date')
         return_charges = float(data.get('return_charges', 0))
         transport_charges = float(data.get('transport_charges', 0))
+        whole_discount_input = float(data.get('whole_discount_amount', 0) or 0)
+        whole_discount_type = data.get('whole_discount_type', 'percentage')
+        total_tax = float(data.get('total_tax', 0) or 0)
         products = data.get('products', [])
+        if whole_discount_type not in {'flat', 'percentage'}:
+            return JsonResponse({'success': False, 'error': 'Invalid whole discount type'}, status=400)
+        calculated_total, whole_discount_amount = _calculate_return_invoice_total(
+            products, total_tax, return_charges + transport_charges,
+            whole_discount_input, whole_discount_type
+        )
         
         return_invoice = get_object_or_404(ReturnSalesInvoiceMaster, return_sales_invoice_no=return_id)
+        if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+            return JsonResponse({
+                'success': False,
+                'error': 'This sales return cannot be edited after a refund or return credit has been applied.',
+            }, status=400)
         
         # Handle Return ID rename
         if new_return_id and new_return_id != return_id:
@@ -5377,8 +6470,13 @@ def update_sales_return_api(request):
                         return_sales_customerid_id=customer_id or return_invoice.return_sales_customerid_id,
                         return_sales_charges=return_charges,
                         transport_charges=transport_charges,
-                        return_sales_invoice_total=return_invoice.return_sales_invoice_total,
+                        whole_discount_amount=whole_discount_amount,
+                        whole_discount_type=whole_discount_type,
+                        total_tax=total_tax,
+                        sales_invoice_no_id=return_invoice.sales_invoice_no_id,
+                        return_sales_invoice_total=calculated_total,
                         return_sales_invoice_paid=return_invoice.return_sales_invoice_paid,
+                        credit_note_issued=return_invoice.credit_note_issued,
                     )
                     ReturnSalesMaster.objects.filter(return_sales_invoice_no=return_invoice).update(return_sales_invoice_no=new_invoice)
                     ReturnSalesInvoicePaid.objects.filter(return_sales_ip_invoice_no=return_invoice).update(return_sales_ip_invoice_no=new_invoice)
@@ -5386,8 +6484,7 @@ def update_sales_return_api(request):
                     
                     if products:
                         ReturnSalesMaster.objects.filter(return_sales_invoice_no=new_invoice).delete()
-                        total_amount = _create_sales_return_items(new_invoice, customer_id, products)
-                        new_invoice.return_sales_invoice_total = round(total_amount + return_charges + transport_charges, 2)
+                        _create_sales_return_items(new_invoice, customer_id, products)
                         new_invoice.save()
             finally:
                 with connection.cursor() as cursor:
@@ -5397,14 +6494,18 @@ def update_sales_return_api(request):
         
         # No ID change — normal update
         with transaction.atomic():
-            return_invoice.return_sales_customerid_id = customer_id
-            return_invoice.return_sales_invoice_date = datetime.strptime(return_date, '%Y-%m-%d').date()
+            return_invoice.return_sales_customerid_id = customer_id or return_invoice.return_sales_customerid_id
+            if return_date:
+                return_invoice.return_sales_invoice_date = datetime.strptime(return_date, '%Y-%m-%d').date()
             return_invoice.return_sales_charges = return_charges
             return_invoice.transport_charges = transport_charges
-            
+            return_invoice.whole_discount_amount = whole_discount_amount
+            return_invoice.whole_discount_type = whole_discount_type
+            return_invoice.total_tax = total_tax
+
             ReturnSalesMaster.objects.filter(return_sales_invoice_no=return_invoice).delete()
-            total_amount = _create_sales_return_items(return_invoice, customer_id, products)
-            return_invoice.return_sales_invoice_total = round(total_amount + return_charges + transport_charges, 2)
+            _create_sales_return_items(return_invoice, customer_id, products)
+            return_invoice.return_sales_invoice_total = calculated_total
             return_invoice.save()
         
         return JsonResponse({'success': True, 'message': f'Sales Return #{return_invoice.return_sales_invoice_no} updated successfully!'})
@@ -5417,6 +6518,68 @@ def update_sales_return_api(request):
         print(f"Error in update_sales_return_api: {e}")
         import traceback; traceback.print_exc()
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+def update_sales_return_settlement_api(request):
+    if request.method != 'POST':
+        return JsonResponse(
+            {'success': False, 'error': 'Method not allowed'},
+            status=405,
+        )
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse(
+            {'success': False, 'error': 'Invalid JSON data'},
+            status=400,
+        )
+    return_id = data.get('return_id')
+    if not return_id:
+        return JsonResponse(
+            {'success': False, 'error': 'Return ID is required.'},
+            status=400,
+        )
+
+    try:
+        with transaction.atomic():
+            return_invoice = get_object_or_404(
+                ReturnSalesInvoiceMaster.objects.select_for_update(),
+                return_sales_invoice_no=return_id,
+            )
+            applied_credit = SalesReturnCreditAdjustment.objects.filter(
+                return_invoice=return_invoice
+            ).aggregate(total=Sum('amount'))['total'] or 0
+            refund_amount, credit_note_selected = _parse_return_settlement_values(
+                data,
+                return_invoice.return_sales_invoice_total,
+                applied_credit,
+                'Refund paid to customer',
+                'Customer credit note',
+            )
+            return_invoice.credit_note_issued = credit_note_selected
+            _sync_sales_return_refund_payments(
+                return_invoice,
+                refund_amount,
+            )
+            return_invoice.save(
+                update_fields=[
+                    'return_sales_invoice_paid',
+                    'credit_note_issued',
+                ]
+            )
+    except ValueError as exc:
+        return JsonResponse(
+            {'success': False, 'error': str(exc)},
+            status=400,
+        )
+
+    return JsonResponse({
+        'success': True,
+        'refund_paid': f'{float(refund_amount):.2f}',
+        'credit_note_issued': credit_note_selected,
+        'credit_available': f'{float(return_invoice.available_credit):.2f}',
+    })
 
 
 def _create_sales_return_items(return_invoice, customer_id, products):
@@ -5432,7 +6595,7 @@ def _create_sales_return_items(return_invoice, customer_id, products):
             cgst = float(product_data.get('cgst', 2.5))
             sgst = float(product_data.get('sgst', 2.5))
             subtotal = rate * qty
-            after_discount = subtotal - discount
+            after_discount = subtotal * (1 - (discount / 100)) if discount else subtotal
             item_total = round(after_discount + (after_discount * cgst / 100) + (after_discount * sgst / 100), 2)
             new_items.append(ReturnSalesMaster(
                 return_sales_invoice_no=return_invoice,
@@ -5448,7 +6611,7 @@ def _create_sales_return_items(return_invoice, customer_id, products):
                 return_sale_quantity=qty,
                 return_sale_free_qty=float(product_data.get('return_free_qty', 0)),
                 return_sale_discount=discount,
-                return_sale_calculation_mode='flat',
+                return_sale_calculation_mode='percentage',
                 return_sale_cgst=cgst,
                 return_sale_sgst=sgst,
                 return_sale_total_amount=item_total,
@@ -5481,6 +6644,11 @@ def delete_sales_return_item_api(request):
         with transaction.atomic():
             return_invoice = get_object_or_404(ReturnSalesInvoiceMaster, return_sales_invoice_no=return_id)
             return_item = get_object_or_404(ReturnSalesMaster, return_sales_id=item_id)
+            if return_invoice.refund_received > 0.01 or return_invoice.credit_adjustments.exists():
+                return JsonResponse({
+                    'success': False,
+                    'error': 'Items cannot be deleted after a refund or return credit has been applied.',
+                }, status=400)
             
             # Verify item belongs to the return
             if return_item.return_sales_invoice_no.return_sales_invoice_no != return_invoice.return_sales_invoice_no:
@@ -5494,7 +6662,10 @@ def delete_sales_return_item_api(request):
                 return_sales_invoice_no=return_invoice
             ).aggregate(Sum('return_sale_total_amount'))['return_sale_total_amount__sum'] or 0
             
-            return_invoice.return_sales_invoice_total = total_items + return_invoice.return_sales_charges
+            return_invoice.return_sales_invoice_total = round(
+                total_items + return_invoice.return_sales_charges + (return_invoice.transport_charges or 0) - (return_invoice.whole_discount_amount or 0),
+                2,
+            )
             return_invoice.save()
             
             return JsonResponse({
@@ -5573,7 +6744,7 @@ def add_payment(request):
                     })
                 
                 # Check if payment exceeds balance
-                balance = invoice.invoice_total - invoice.invoice_paid
+                balance = invoice.balance_due
                 if payment_amount > balance:
                     return JsonResponse({
                         'success': False,
@@ -5605,22 +6776,12 @@ def add_payment(request):
                         payment_ref_no=payment_ref_no
                     )
                     
-                    # Update invoice paid amount and payment status
-                    invoice.invoice_paid += payment_amount
-                    
-                    # Update payment status based on balance
-                    balance = invoice.invoice_total - invoice.invoice_paid
-                    if balance <= 0.01:
-                        invoice.payment_status = 'paid'
-                    elif invoice.invoice_paid > 0:
-                        invoice.payment_status = 'partial'
-                    else:
-                        invoice.payment_status = 'pending'
-                    
-                    invoice.save()
+                    # Payment signals recalculate the invoice's paid amount.
+                    invoice.refresh_from_db()
+                    balance = invoice.balance_due
                     
                     # Calculate new balance for response
-                    new_balance = invoice.invoice_total - invoice.invoice_paid
+                    new_balance = invoice.balance_due
                     
                     # Update all related purchase invoice lists and details
                     # This ensures that wherever this invoice appears, the payment status is updated
@@ -5652,20 +6813,8 @@ def add_payment(request):
         if form.is_valid():
             with transaction.atomic():
                 payment = form.save()
-                # Update invoice paid amount and status
                 invoice = payment.ip_invoiceid
-                invoice.invoice_paid += payment.payment_amount
-                
-                # Update payment status
-                new_balance = invoice.invoice_total - invoice.invoice_paid
-                if new_balance <= 0.01:
-                    invoice.payment_status = 'paid'
-                elif invoice.invoice_paid > 0:
-                    invoice.payment_status = 'partial'
-                else:
-                    invoice.payment_status = 'unpaid'
-                
-                invoice.save()
+                invoice.refresh_from_db()
                 
             messages.success(request, f"Payment of ₹{payment.payment_amount} added successfully! Invoice updated.")
             return redirect('add_payment')  # Redirect back to payment form for next payment
@@ -5690,16 +6839,15 @@ def search_supplier_invoices(request):
         )[:10]
         
         for supplier in suppliers:
-            # Get unpaid or partially paid invoices for this supplier
             invoices = InvoiceMaster.objects.filter(
-                supplierid=supplier,
-                invoice_paid__lt=F('invoice_total')
-            ).order_by('-invoice_date')[:5]
+                supplierid=supplier
+            ).prefetch_related('applied_return_credits').order_by('-invoice_date')
             
+            supplier_results = []
             for invoice in invoices:
-                balance = invoice.invoice_total - invoice.invoice_paid
+                balance = invoice.balance_due
                 if balance > 0:  # Only show invoices with outstanding balance
-                    results.append({
+                    supplier_results.append({
                         'id': invoice.invoiceid,
                         'text': f"{supplier.supplier_name} - Invoice #{invoice.invoice_no} (₹{balance:.2f} due)",
                         'supplier_name': supplier.supplier_name,
@@ -5709,6 +6857,7 @@ def search_supplier_invoices(request):
                         'paid_amount': float(invoice.invoice_paid),
                         'balance_amount': float(balance)
                     })
+            results.extend(supplier_results[:5])
     
     return JsonResponse(results, safe=False)
 
@@ -5731,7 +6880,7 @@ def search_customer_invoices(request):
             ).order_by('-sales_invoice_date')[:5]
             
             for invoice in invoices:
-                balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+                balance = invoice.balance_due
                 if balance > 0:  # Only show invoices with outstanding balance
                     results.append({
                         'invoice_no': invoice.sales_invoice_no,
@@ -5771,7 +6920,7 @@ def add_receipt(request):
             invoice = get_object_or_404(SalesInvoiceMaster, sales_invoice_no=sales_invoice_no)
             
             # Validate amount doesn't exceed balance
-            balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+            balance = invoice.balance_due
             if receipt_amount > balance:
                 raise ValueError(f'Receipt amount cannot exceed balance of ₹{balance:.2f}')
             
@@ -5889,13 +7038,12 @@ def edit_payment(request, pk):
             
             # Update invoice paid amount
             invoice = new_payment.ip_invoiceid
-            if invoice.invoice_paid + difference > invoice.invoice_total:
-                messages.error(request, "Payment amount cannot exceed the invoice total.")
+            if new_payment.payment_amount > invoice.balance_due + original_amount:
+                messages.error(request, "Payment amount cannot exceed the invoice balance after return-credit adjustments.")
                 return redirect('edit_payment', pk=pk)
             
             new_payment.save()
-            invoice.invoice_paid += difference
-            invoice.save()
+            invoice.refresh_from_db()
             
             messages.success(request, "Payment updated successfully!")
             return redirect('payment_list')
@@ -6783,13 +7931,11 @@ def financial_report(request):
     # Outstanding (all-time, not date-filtered)
     total_receivables = 0
     for inv in SalesInvoiceMaster.objects.all():
-        bal = inv.sales_invoice_total - inv.sales_invoice_paid
+        bal = inv.balance_due
         if bal > 0:
             total_receivables += bal
 
-    total_payables = InvoiceMaster.objects.aggregate(
-        total=Sum(F('invoice_total') - F('invoice_paid'))
-    )['total'] or 0
+    total_payables = _supplier_outstanding_total()
 
     context = {
         'title':            'Financial Report',
@@ -9503,13 +10649,11 @@ def export_financial_pdf(request):
     # Get basic financial data
     total_receivables = 0
     for invoice in SalesInvoiceMaster.objects.all():
-        balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+        balance = invoice.balance_due
         if balance > 0:
             total_receivables += balance
     
-    total_payables = InvoiceMaster.objects.aggregate(
-        total=Sum(F('invoice_total') - F('invoice_paid'))
-    )['total'] or 0
+    total_payables = _supplier_outstanding_total()
     
     html_content = f"""
     <!DOCTYPE html>
@@ -9571,13 +10715,11 @@ def export_financial_excel(request):
     # Get basic financial data
     total_receivables = 0
     for invoice in SalesInvoiceMaster.objects.all():
-        balance = invoice.sales_invoice_total - invoice.sales_invoice_paid
+        balance = invoice.balance_due
         if balance > 0:
             total_receivables += balance
     
-    total_payables = InvoiceMaster.objects.aggregate(
-        total=Sum(F('invoice_total') - F('invoice_paid'))
-    )['total'] or 0
+    total_payables = _supplier_outstanding_total()
     
     writer.writerow(['Total Receivables', total_receivables])
     writer.writerow(['Total Payables', total_payables])
@@ -10853,12 +11995,7 @@ def export_financial_excel(request):
         total_receivables = 0
         
         for invoice in SalesInvoiceMaster.objects.all():
-            # Get actual invoice total from sales items
-            invoice_total = SalesMaster.objects.filter(
-                sales_invoice_no=invoice.sales_invoice_no
-            ).aggregate(Sum('sale_total_amount'))['sale_total_amount__sum'] or 0
-            
-            balance = invoice_total - invoice.sales_invoice_paid
+            balance = invoice.balance_due
             if balance > 0:
                 receivables_data.append({
                     'customer': invoice.customerid.customer_name,
@@ -10918,7 +12055,7 @@ def export_financial_excel(request):
         total_payables = 0
         
         for invoice in InvoiceMaster.objects.all():
-            balance = invoice.invoice_total - invoice.invoice_paid
+            balance = invoice.balance_due
             if balance > 0:
                 payables_data.append({
                     'supplier': invoice.supplierid.supplier_name,
@@ -12435,26 +13572,23 @@ def get_suppliers_api(request):
 def get_suppliers_with_invoices(request):
     """Get suppliers with their pending invoices for payment form"""
     from core.models import SupplierMaster, InvoiceMaster
-    from django.db import models
     
     try:
         suppliers = SupplierMaster.objects.all().order_by('supplier_name')
         result = []
         
         for supplier in suppliers:
-            # Get pending invoices for this supplier
             invoices = InvoiceMaster.objects.filter(
-                supplierid=supplier,
-                invoice_paid__lt=models.F('invoice_total')
-            ).values('invoiceid', 'invoice_no', 'invoice_total', 'invoice_paid')
+                supplierid=supplier
+            ).prefetch_related('applied_return_credits').order_by('-invoice_date')
             
             invoice_list = []
             for invoice in invoices:
-                balance_due = invoice['invoice_total'] - invoice['invoice_paid']
+                balance_due = invoice.balance_due
                 if balance_due > 0:
                     invoice_list.append({
-                        'invoice_id': invoice['invoiceid'],
-                        'invoice_no': invoice['invoice_no'],
+                        'invoice_id': invoice.invoiceid,
+                        'invoice_no': invoice.invoice_no,
                         'balance_due': float(balance_due)
                     })
             
@@ -12502,7 +13636,7 @@ def payment_list(request):
     # Add payment status and balance information to each payment
     for payment in payments:
         invoice = payment.ip_invoiceid
-        balance = invoice.invoice_total - invoice.invoice_paid
+        balance = invoice.balance_due
         
         if balance <= 0.01:
             payment.current_status = 'Paid'
@@ -12542,26 +13676,24 @@ def edit_payment(request, pk):
                 
                 # Check if new amount would exceed the invoice total
                 invoice = payment.ip_invoiceid
-                if invoice.invoice_paid + difference > invoice.invoice_total:
-                    messages.error(request, "Payment amount cannot exceed the invoice total.")
+                if new_payment.payment_amount > invoice.balance_due + original_amount:
+                    messages.error(request, "Payment amount cannot exceed the invoice balance after return-credit adjustments.")
                     return redirect('edit_payment', pk=pk)
                 
                 # Update payment
                 new_payment.save()
                 
                 # Update invoice paid amount
-                invoice.invoice_paid += difference
-                
-                # Update payment status
-                new_balance = invoice.invoice_total - invoice.invoice_paid
+                invoice.refresh_from_db()
+                new_balance = invoice.balance_due
                 if new_balance <= 0.01:
                     invoice.payment_status = 'paid'
-                elif invoice.invoice_paid > 0:
+                elif invoice.invoice_paid > 0 or invoice.return_credit_adjusted > 0:
                     invoice.payment_status = 'partial'
                 else:
                     invoice.payment_status = 'unpaid'
                 
-                invoice.save()
+                invoice.save(update_fields=['payment_status'])
                 
                 # Log the update
                 print(f"Payment updated: Invoice #{invoice.invoice_no}, Amount change: ₹{difference}, New Balance: ₹{new_balance}")
@@ -12598,7 +13730,7 @@ def delete_payment(request, pk):
             invoice.invoice_paid = total_paid
             
             # Update payment status
-            new_balance = invoice.invoice_total - invoice.invoice_paid
+            new_balance = invoice.balance_due
             if new_balance <= 0.01:
                 invoice.payment_status = 'paid'
             elif invoice.invoice_paid > 0:
@@ -12634,12 +13766,12 @@ def search_supplier_invoices(request):
         for supplier in suppliers:
             # Get unpaid or partially paid invoices for this supplier
             invoices = InvoiceMaster.objects.filter(
-                supplierid=supplier,
-                invoice_paid__lt=F('invoice_total')
-            ).order_by('-invoice_date')[:5]
+                supplierid=supplier
+            ).prefetch_related('applied_return_credits').order_by('-invoice_date')
             
+            supplier_results = []
             for invoice in invoices:
-                balance = invoice.invoice_total - invoice.invoice_paid
+                balance = invoice.balance_due
                 if balance > 0:  # Only show invoices with outstanding balance
                     # Determine payment status
                     if invoice.invoice_paid == 0:
@@ -12649,7 +13781,7 @@ def search_supplier_invoices(request):
                     else:
                         status = 'Partial'
                     
-                    results.append({
+                    supplier_results.append({
                         'id': invoice.invoiceid,
                         'supplier_name': supplier.supplier_name,
                         'invoice_no': invoice.invoice_no,
@@ -12660,6 +13792,7 @@ def search_supplier_invoices(request):
                         'payment_status': status,
                         'text': f"{supplier.supplier_name} - Invoice #{invoice.invoice_no} (₹{balance:.2f} due)"
                     })
+            results.extend(supplier_results[:5])
     
     return JsonResponse(results, safe=False)
 
@@ -12741,7 +13874,7 @@ def export_payments_excel(request):
     
     for payment in payments:
         invoice = payment.ip_invoiceid
-        balance = invoice.invoice_total - invoice.invoice_paid
+        balance = invoice.balance_due
         writer.writerow([
             payment.payment_date.strftime('%d-%m-%Y'),
             payment.payment_amount,

@@ -152,22 +152,16 @@
         }
 
         dialog.style.display = 'flex';
-        const focusDialogInput = () => {
-            if (dialog.style.display === 'none') return;
-            const activeElement = document.activeElement;
-            if (activeElement === document.body || !activeElement || formContainer?.contains(activeElement)) {
-                input.focus();
+        requestAnimationFrame(() => {
+            if (dialog.style.display !== 'none' && !dialog.contains(document.activeElement)) {
+                input.focus({ preventScroll: true });
                 input.select();
             }
-        };
-        setTimeout(focusDialogInput, 0);
-        setTimeout(focusDialogInput, 100);
-        setTimeout(focusDialogInput, 600);
+        });
 
         const keepFocusInsideDialog = event => {
             if (dialog.style.display !== 'none' && !dialog.contains(event.target)) {
-                input.focus();
-                input.select();
+                input.focus({ preventScroll: true });
             }
         };
         const trapDialogTab = event => {
@@ -253,6 +247,7 @@
             dateField.dispatchEvent(new Event('change', { bubbles: true }));
             error.style.display = 'none';
             releaseDialogFocus();
+            dialog.dataset.completed = 'true';
             dialog.style.display = 'none';
             fyGuardActive = true;
             validateDateField();

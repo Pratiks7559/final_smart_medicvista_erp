@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
     Web_User, Pharmacy_Details, ProductMaster, SupplierMaster, CustomerMaster,
-    InvoiceMaster, InvoicePaid, PurchaseMaster, SalesInvoiceMaster, SalesMaster,
+    InvoiceMaster, InvoicePaid, PurchaseMaster, ReturnCreditAdjustment,
+    SalesInvoiceMaster, SalesMaster,
     SalesInvoicePaid, ProductRateMaster, ReturnInvoiceMaster, PurchaseReturnInvoicePaid,
     ReturnPurchaseMaster, ReturnSalesInvoiceMaster, ReturnSalesInvoicePaid, ReturnSalesMaster,
     Challan1, SupplierChallanMaster, SupplierChallanMaster2, CustomerChallan, CustomerChallanMaster, CustomerChallanMaster2, ChallanSeries,
@@ -84,6 +85,7 @@ admin.site.register(SalesInvoicePaid)
 admin.site.register(ProductRateMaster)
 admin.site.register(ReturnInvoiceMaster)
 admin.site.register(PurchaseReturnInvoicePaid)
+admin.site.register(ReturnCreditAdjustment)
 admin.site.register(ReturnPurchaseMaster)
 admin.site.register(ReturnSalesInvoiceMaster)
 admin.site.register(ReturnSalesInvoicePaid)

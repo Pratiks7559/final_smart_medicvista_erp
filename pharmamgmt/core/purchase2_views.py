@@ -1,8 +1,6 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
 from django.http import HttpResponse
-from django.template.loader import get_template
 from django.core.paginator import Paginator
 from datetime import datetime
 import pandas as pd
@@ -12,7 +10,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.units import inch
-from .models import InvoiceMaster, PurchaseMaster, Pharmacy_Details
+from .models import InvoiceMaster, Pharmacy_Details
 from core.year_filter_utils import apply_year_filter
 
 @login_required
@@ -31,7 +29,9 @@ def purchase2_report(request):
         start_date = None
         end_date = None
     
-    invoices = InvoiceMaster.objects.select_related('supplierid').order_by('-invoice_date')
+    invoices = InvoiceMaster.objects.select_related('supplierid').prefetch_related(
+        'applied_return_credits'
+    ).order_by('-invoice_date')
     if start_date:
         invoices = invoices.filter(invoice_date__gte=start_date)
     if end_date:
@@ -40,20 +40,23 @@ def purchase2_report(request):
         invoices = apply_year_filter(invoices, request, 'invoice_date')[:500]
     
     invoice_data = []
-    total_purchases = total_paid = total_pending = 0
+    total_purchases = total_paid = total_adjusted = total_pending = 0
     
     for invoice in invoices:
-        balance = invoice.invoice_total - invoice.invoice_paid
+        adjusted = invoice.return_credit_adjusted
+        balance = invoice.balance_due
         invoice_data.append({
             'invoice_no': invoice.invoice_no,
             'date': invoice.invoice_date,
             'supplier_name': invoice.supplierid.supplier_name,
             'total': invoice.invoice_total,
             'paid': invoice.invoice_paid,
+            'adjusted': adjusted,
             'balance': balance
         })
         total_purchases += invoice.invoice_total
         total_paid += invoice.invoice_paid
+        total_adjusted += adjusted
         total_pending += balance
     
     # Pagination - 15 invoices per page
@@ -69,8 +72,10 @@ def purchase2_report(request):
         'start_date': start_date,
         'end_date': end_date,
         'page_obj': page_obj,
+        'invoice_data': invoice_data,
         'total_purchases': total_purchases,
         'total_paid': total_paid,
+        'total_adjusted': total_adjusted,
         'total_pending': total_pending,
         'pharmacy': pharmacy,
         'has_filter': bool(start_date and end_date),
@@ -93,30 +98,32 @@ def purchase2_report_pdf(request):
         end_date = None
     
     # Get data - all invoices or filtered
-    invoices = InvoiceMaster.objects.all().order_by('-invoice_date')
+    invoices = InvoiceMaster.objects.select_related('supplierid').prefetch_related(
+        'applied_return_credits'
+    ).order_by('-invoice_date')
     if start_date and end_date:
         invoices = invoices.filter(invoice_date__range=[start_date, end_date])
     
     invoice_data = []
-    total_purchases = total_paid = total_pending = 0
+    total_purchases = total_paid = total_adjusted = total_pending = 0
     
     for invoice in invoices:
-        invoice_total = PurchaseMaster.objects.filter(
-            product_invoiceid=invoice.invoiceid
-        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
-        
-        balance = invoice_total - invoice.invoice_paid
+        invoice_total = invoice.invoice_total
+        adjusted = invoice.return_credit_adjusted
+        balance = invoice.balance_due
         invoice_data.append({
             'invoice_no': invoice.invoice_no,
             'date': invoice.invoice_date.strftime('%d-%m-%Y'),
             'supplier_name': invoice.supplierid.supplier_name,
             'total': invoice_total,
             'paid': invoice.invoice_paid,
+            'adjusted': adjusted,
             'balance': balance
         })
         
         total_purchases += invoice_total
         total_paid += invoice.invoice_paid
+        total_adjusted += adjusted
         total_pending += balance
     
     # Create PDF
@@ -160,18 +167,25 @@ def purchase2_report_pdf(request):
     story.append(Spacer(1, 12))
     
     # Table data
-    data = [['Invoice No', 'Date', 'Supplier', 'Total (₹)', 'Paid (₹)', 'Balance (₹)']]
+    data = [[
+        'Invoice No', 'Date', 'Supplier', 'Total (₹)', 'Paid (₹)',
+        'Return Adjusted (₹)', 'Balance (₹)',
+    ]]
     for item in invoice_data:
         data.append([
             item['invoice_no'], item['date'], item['supplier_name'][:20],
-            f"{item['total']:.2f}", f"{item['paid']:.2f}", f"{item['balance']:.2f}"
+            f"{item['total']:.2f}", f"{item['paid']:.2f}",
+            f"{item['adjusted']:.2f}", f"{item['balance']:.2f}"
         ])
     
     # Add totals
-    data.append(['', '', 'TOTAL', f'{total_purchases:.2f}', f'{total_paid:.2f}', f'{total_pending:.2f}'])
+    data.append([
+        '', '', 'TOTAL', f'{total_purchases:.2f}', f'{total_paid:.2f}',
+        f'{total_adjusted:.2f}', f'{total_pending:.2f}',
+    ])
     
     # Create table
-    table = Table(data, colWidths=[1.2*inch, 1*inch, 2*inch, 1*inch, 1*inch, 1*inch])
+    table = Table(data, colWidths=[0.8*inch, 0.65*inch, 1.3*inch, 0.75*inch, 0.75*inch, 1.05*inch, 0.75*inch])
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
@@ -209,30 +223,32 @@ def purchase2_report_excel(request):
         end_date = None
     
     # Get data - all invoices or filtered
-    invoices = InvoiceMaster.objects.all().order_by('-invoice_date')
+    invoices = InvoiceMaster.objects.select_related('supplierid').prefetch_related(
+        'applied_return_credits'
+    ).order_by('-invoice_date')
     if start_date and end_date:
         invoices = invoices.filter(invoice_date__range=[start_date, end_date])
     
     data = []
-    total_purchases = total_paid = total_pending = 0
+    total_purchases = total_paid = total_adjusted = total_pending = 0
     
     for invoice in invoices:
-        invoice_total = PurchaseMaster.objects.filter(
-            product_invoiceid=invoice.invoiceid
-        ).aggregate(Sum('total_amount'))['total_amount__sum'] or 0
-        
-        balance = invoice_total - invoice.invoice_paid
+        invoice_total = invoice.invoice_total
+        adjusted = invoice.return_credit_adjusted
+        balance = invoice.balance_due
         data.append({
             'Invoice No': invoice.invoice_no,
             'Date': invoice.invoice_date.strftime('%d-%m-%Y'),
             'Supplier': invoice.supplierid.supplier_name,
             'Total': invoice_total,
             'Paid': invoice.invoice_paid,
+            'Return Adjusted': adjusted,
             'Balance': balance
         })
         
         total_purchases += invoice_total
         total_paid += invoice.invoice_paid
+        total_adjusted += adjusted
         total_pending += balance
     
     # Add totals row
@@ -242,6 +258,7 @@ def purchase2_report_excel(request):
         'Supplier': 'TOTAL',
         'Total': total_purchases,
         'Paid': total_paid,
+        'Return Adjusted': total_adjusted,
         'Balance': total_pending
     })
     

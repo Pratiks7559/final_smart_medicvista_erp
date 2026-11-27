@@ -58,7 +58,8 @@
                     <th>Date</th>
                     <th>Customer</th>
                     <th>Total Amount</th>
-                    <th>Paid</th>
+                    <th>Refunded</th>
+                    <th>Payment Status</th>
                     <th>Balance</th>
                     <th>Actions</th>
                 </tr>
@@ -75,7 +76,8 @@
                     <td>{{ return.return_sales_invoice_date|date:"d-m-Y" }}</td>
                     <td>{{ return.return_sales_customerid.customer_name }}</td>
                     <td class="rounded-amount" data-actual="{{ return.return_sales_invoice_total }}">₹{{ return.return_sales_invoice_total|floatformat:0 }}</td>
-                    <td class="rounded-amount" data-actual="{{ return.return_sales_invoice_paid }}">₹{{ return.return_sales_invoice_paid|floatformat:0 }}</td>
+                    <td class="rounded-amount" data-actual="{{ return.refund_paid }}">₹{{ return.refund_paid|floatformat:0 }}</td>
+                    <td>{{ return.payment_status }}</td>
                     <td class="rounded-amount" data-actual="{{ return.balance_due }}">₹{{ return.balance_due|floatformat:0 }}</td>
                     <td>
                         <div class="actions">

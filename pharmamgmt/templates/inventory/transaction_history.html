@@ -6,240 +6,510 @@
 {% block extra_css %}
 <style>
 .txn-container {
-    max-width: 1400px;
+    --txn-ink: #172554;
+    --txn-muted: #64748b;
+    --txn-line: #e2e8f0;
+    --txn-primary: #3156a6;
+    --txn-surface: #ffffff;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: 20px;
+    padding: clamp(16px, 3vw, 32px);
+    color: #1e293b;
 }
 
 .txn-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    padding: 30px;
-    border-radius: 10px;
-    margin-bottom: 30px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    padding: clamp(24px, 4vw, 38px);
+    margin-bottom: 22px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 20px;
+    color: #fff;
+    background:
+        radial-gradient(circle at 88% 12%, rgba(147, 197, 253, .3), transparent 28%),
+        linear-gradient(125deg, #172554 0%, #274b91 55%, #3b82a0 100%);
+    box-shadow: 0 16px 38px rgba(30, 58, 110, .18);
+}
+
+.txn-header::after {
+    position: absolute;
+    z-index: -1;
+    right: 12%;
+    bottom: -130px;
+    width: 250px;
+    height: 250px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    border-radius: 50%;
+    content: "";
+}
+
+.txn-header-content {
+    min-width: 0;
+}
+
+.txn-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+    color: #fff;
+    font-size: clamp(24px, 3vw, 32px);
+    font-weight: 750;
+    letter-spacing: -.025em;
+}
+
+.txn-title i {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, .13);
+    font-size: 18px;
+}
+
+.txn-subtitle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    color: rgba(255, 255, 255, .88);
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.txn-subtitle strong {
+    color: #fff;
+    font-weight: 700;
+}
+
+.txn-product-meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.txn-back-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid rgba(255, 255, 255, .34);
+    border-radius: 11px;
+    color: #fff;
+    background: rgba(255, 255, 255, .12);
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: background .18s ease, transform .18s ease;
+}
+
+.txn-back-btn:hover,
+.txn-back-btn:focus-visible {
+    color: #fff;
+    background: rgba(255, 255, 255, .22);
+    transform: translateY(-1px);
 }
 
 .txn-date-filter-form {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
-    gap: 12px;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 18px;
     margin: 0 0 12px;
+    border: 1px solid var(--txn-line);
+    border-radius: 16px;
+    background: var(--txn-surface);
+    box-shadow: 0 5px 18px rgba(15, 23, 42, .04);
 }
 
 .txn-date-filter-form label {
     display: grid;
-    gap: 4px;
-    color: #374151;
-    font-size: 13px;
+    gap: 7px;
+    min-width: 170px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .txn-date-filter-form input {
-    min-height: 38px;
-    padding: 6px 9px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    outline: none;
+    color: #1e293b;
+    background: #fff;
+    font: inherit;
+    font-size: 14px;
+    transition: border-color .18s ease, box-shadow .18s ease;
 }
 
-.txn-title {
-    font-size: 28px;
-    font-weight: 700;
-    margin-bottom: 10px;
+.txn-date-filter-form input:focus {
+    border-color: #5274c7;
+    box-shadow: 0 0 0 3px rgba(82, 116, 199, .15);
 }
 
-.txn-subtitle {
-    font-size: 16px;
-    opacity: 0.9;
-}
-
-.txn-back-btn {
-    background: rgba(255,255,255,0.2);
-    color: white;
-    padding: 10px 20px;
-    border-radius: 8px;
+.txn-container .pagination-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 1px solid #dbe3ef;
+    border-radius: 9px;
+    color: #334155;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.2;
     text-decoration: none;
-    display: inline-block;
-    margin-top: 15px;
-    transition: all 0.3s;
+    transition: color .18s ease, border-color .18s ease, background .18s ease, transform .18s ease;
 }
 
-.txn-back-btn:hover {
-    background: rgba(255,255,255,0.3);
+.txn-container .pagination-btn:hover:not(.disabled):not(.active),
+.txn-container .pagination-btn:focus-visible:not(.disabled):not(.active) {
+    border-color: #9fb3df;
+    color: var(--txn-primary);
+    background: #f5f8ff;
+    transform: translateY(-1px);
+}
+
+.txn-container .pagination-btn.active {
+    border-color: var(--txn-primary);
+    color: #fff;
+    background: var(--txn-primary);
+}
+
+.txn-container .pagination-btn.disabled {
+    opacity: .42;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.txn-period-note {
+    padding: 12px 15px;
+    margin: 0 0 16px;
+    border: 1px solid #dce8f8;
+    border-radius: 10px;
+    color: #475569;
+    background: #f4f8ff;
+    font-size: 13px;
+    line-height: 1.55;
 }
 
 .txn-table-container {
-    background: white;
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    overflow: hidden;
+    border: 1px solid var(--txn-line);
+    border-radius: 16px;
+    background: var(--txn-surface);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+}
+
+.txn-table-scroll {
     overflow-x: auto;
+    overscroll-behavior-x: contain;
 }
 
 .txn-table {
     width: 100%;
     min-width: 1080px;
-    border-collapse: collapse;
-    color: #1f2937;
-    background: #ffffff;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: #1e293b;
+    background: #fff;
 }
 
-.txn-table thead {
-    background: #f9fafb;
-    border-bottom: 2px solid #e5e7eb;
-}
-
-.txn-table th {
-    padding: 15px;
+.txn-table thead th {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: 14px 15px;
+    border-bottom: 1px solid #dce4ef;
+    color: #475569;
+    background: #f5f8fc;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .065em;
     text-align: left;
-    font-size: 12px;
-    font-weight: 700;
-    color: #374151;
     text-transform: uppercase;
+    white-space: nowrap;
 }
 
-.txn-table td {
-    padding: 15px;
-    border-bottom: 1px solid #f3f4f6;
-    font-size: 14px;
-    color: #1f2937 !important;
-    background: #ffffff;
+.txn-table tbody td {
+    padding: 14px 15px;
+    border-bottom: 1px solid #edf1f6;
+    color: #334155;
+    background: #fff;
+    font-size: 13px;
     vertical-align: middle;
 }
 
-.txn-table tbody tr:hover {
-    background: #f9fafb;
+.txn-table tbody tr:nth-child(even) td {
+    background: #fbfcfe;
 }
 
 .txn-table tbody tr:hover td {
-    background: #f9fafb;
+    background: #f2f7ff;
 }
 
-/* Keep financial values readable even when global table styles are present. */
+.txn-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
 .txn-table th:nth-child(1),
-.txn-table td:nth-child(1) { width: 145px; white-space: nowrap; }
+.txn-table td:nth-child(1) {
+    width: 125px;
+    white-space: nowrap;
+}
+
+.txn-table th:nth-child(4),
+.txn-table td:nth-child(4) {
+    min-width: 130px;
+    white-space: nowrap;
+}
+
+.txn-table th:nth-child(5),
+.txn-table td:nth-child(5),
+.txn-table th:nth-child(6),
+.txn-table td:nth-child(6) {
+    min-width: 95px;
+    text-align: center;
+    white-space: nowrap;
+}
+
 .txn-table th:nth-child(7),
 .txn-table td:nth-child(7),
 .txn-table th:nth-child(8),
 .txn-table td:nth-child(8),
 .txn-table th:nth-child(9),
 .txn-table td:nth-child(9) {
-    min-width: 105px;
-    white-space: nowrap;
+    min-width: 115px;
     text-align: right;
-    color: #111827 !important;
-    font-weight: 600;
+    white-space: nowrap;
 }
+
 .txn-table th:nth-child(10),
 .txn-table td:nth-child(10) {
-    min-width: 260px;
-    max-width: 360px;
+    min-width: 230px;
+    max-width: 340px;
     white-space: normal;
     overflow-wrap: anywhere;
-    color: #374151 !important;
 }
-.txn-table td:nth-child(4) {
-    min-width: 130px;
-    white-space: nowrap;
-    color: #374151 !important;
+
+.txn-batch-name {
+    color: #1e293b;
+    font-weight: 700;
+}
+
+.txn-cell-meta {
+    margin-top: 4px;
+    color: var(--txn-muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.txn-reference {
+    color: #334155;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.txn-remarks {
+    color: #64748b !important;
+    font-size: 12px !important;
+    line-height: 1.5;
 }
 
 .txn-type-badge {
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
 }
 
 .txn-type-badge.purchase {
-    background: #d1fae5;
-    color: #065f46;
+    border-color: #bbf7d0;
+    color: #166534;
+    background: #f0fdf4;
 }
 
 .txn-type-badge.sale {
-    background: #fee2e2;
-    color: #991b1b;
+    border-color: #fecaca;
+    color: #b91c1c;
+    background: #fef2f2;
 }
 
 .txn-type-badge.return {
-    background: #fef3c7;
+    border-color: #fde68a;
     color: #92400e;
+    background: #fffbeb;
 }
 
 .txn-type-badge.challan {
-    background: #dbeafe;
-    color: #1e40af;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+    background: #eff6ff;
 }
 
 .txn-type-badge.issue {
-    background: #e0e7ff;
-    color: #3730a3;
+    border-color: #c7d2fe;
+    color: #4338ca;
+    background: #eef2ff;
+}
+
+.txn-qty-in,
+.txn-qty-out {
+    display: inline-block;
+    min-width: 48px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
 }
 
 .txn-qty-in {
-    color: #10b981;
-    font-weight: 600;
+    color: #15803d;
 }
 
 .txn-qty-out {
-    color: #ef4444;
-    font-weight: 600;
+    color: #dc2626;
+}
+
+.txn-qty-empty {
+    color: #94a3b8;
+}
+
+.txn-money,
+.txn-balance {
+    color: #1e293b;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
 }
 
 .txn-balance {
-    font-weight: 700;
-    color: #111827;
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 7px;
+    color: #1e3a8a;
+    background: #eff6ff;
+    font-weight: 750;
 }
 
-/* Pagination Styles */
 .pagination-container {
     display: flex;
-    justify-content: center;
+    flex-wrap: wrap;
     align-items: center;
-    padding: 30px 20px;
-    gap: 10px;
+    justify-content: center;
+    gap: 8px;
+    padding: 18px;
+    border-top: 1px solid #edf1f6;
 }
 
 .pagination-info {
-    color: #6b7280;
-    font-size: 14px;
-    margin-right: 20px;
-}
-
-.pagination-btn {
-    padding: 8px 16px;
-    border: 1px solid #e5e7eb;
-    background: white;
-    color: #374151;
-    border-radius: 6px;
-    text-decoration: none;
-    font-size: 14px;
-    transition: all 0.3s;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-
-.pagination-btn:hover:not(.disabled) {
-    background: #f9fafb;
-    border-color: #667eea;
-    color: #667eea;
-}
-
-.pagination-btn.active {
-    background: #667eea;
-    color: white;
-    border-color: #667eea;
-}
-
-.pagination-btn.disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    pointer-events: none;
+    margin: 0 12px 0 0;
+    color: #64748b;
+    font-size: 12px;
 }
 
 .page-numbers {
     display: flex;
+    flex-wrap: wrap;
     gap: 5px;
+}
+
+.txn-empty-state {
+    padding: 64px 20px;
+    color: #64748b;
+    text-align: center;
+}
+
+.txn-empty-state i {
+    display: grid;
+    width: 64px;
+    height: 64px;
+    place-items: center;
+    margin: 0 auto 14px;
+    border-radius: 20px;
+    color: #7890bd;
+    background: #f1f5fb;
+    font-size: 26px;
+}
+
+.txn-empty-state p {
+    margin: 0;
+    color: #475569;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+@media (max-width: 700px) {
+    .txn-container {
+        padding: 14px;
+    }
+
+    .txn-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 18px;
+        padding: 22px;
+        border-radius: 16px;
+    }
+
+    .txn-title {
+        font-size: 24px;
+    }
+
+    .txn-subtitle {
+        display: grid;
+        gap: 4px;
+    }
+
+    .txn-date-filter-form {
+        align-items: stretch;
+        gap: 10px;
+        padding: 14px;
+    }
+
+    .txn-date-filter-form label {
+        flex: 1 1 130px;
+        min-width: 0;
+    }
+
+    .txn-date-filter-form .pagination-btn {
+        flex: 1 1 110px;
+    }
+
+    .pagination-container {
+        gap: 6px;
+        padding: 14px 10px;
+    }
+
+    .pagination-info {
+        flex-basis: 100%;
+        margin: 0 0 5px;
+        text-align: center;
+    }
+
+    .txn-container .pagination-btn {
+        min-height: 36px;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
 }
 </style>
 {% endblock %}
@@ -247,14 +517,16 @@
 {% block content %}
 <div class="txn-container">
     <div class="txn-header">
-        <h1 class="txn-title">
-            <i class="fas fa-history"></i> Transaction History
-        </h1>
-        <div class="txn-subtitle">
-            <strong>Product:</strong> {{ product.product_name }} ({{ product.product_company }})
-            {% if batch_no %}
-            <br><strong>Batch:</strong> {{ batch_no }}
-            {% endif %}
+        <div class="txn-header-content">
+            <h1 class="txn-title">
+                <i class="fas fa-history"></i> Transaction History
+            </h1>
+            <div class="txn-subtitle">
+                <span class="txn-product-meta"><strong>Product:</strong> {{ product.product_name }} ({{ product.product_company }})</span>
+                {% if batch_no %}
+                <span class="txn-product-meta"><strong>Batch:</strong> {{ batch_no }}</span>
+                {% endif %}
+            </div>
         </div>
         <a href="{% url 'inventory_list2' %}{% if start_date or end_date %}?{% if start_date %}start_date={{ start_date|date:'Y-m-d' }}{% endif %}{% if end_date %}{% if start_date %}&{% endif %}end_date={{ end_date|date:'Y-m-d' }}{% endif %}{% endif %}" class="txn-back-btn">
             <i class="fas fa-arrow-left"></i> Back to Inventory
@@ -268,7 +540,7 @@
         <button type="submit" class="pagination-btn">Filter history</button>
         <a href="{% url 'inventory_transaction_history' product.productid %}{% if batch_no %}?batch_no={{ batch_no|urlencode }}{% endif %}" class="pagination-btn">Reset</a>
     </form>
-    <p class="text-muted">
+    <p class="txn-period-note">
         {% if start_date or end_date %}
             Showing movements from {{ start_date|default:"beginning" }} to {{ end_date|default:"no upper date" }}. The running balance starts at zero for this period and includes paid plus free quantity.
         {% else %}
@@ -278,6 +550,7 @@
 
     <div class="txn-table-container">
         {% if transactions %}
+        <div class="txn-table-scroll">
         <table class="txn-table">
             <thead>
                 <tr>
@@ -308,16 +581,16 @@
                         </span>
                     </td>
                     <td>
-                        <strong>{{ item.transaction.batch_no }}</strong>
-                        <div style="font-size: 11px; color: #6b7280;">
+                        <strong class="txn-batch-name">{{ item.transaction.batch_no }}</strong>
+                        <div class="txn-cell-meta">
                             Exp: {{ item.transaction.expiry_date }}
                         </div>
                     </td>
                     <td>
-                        <div style="font-size: 12px;">
+                        <div class="txn-reference">
                             {{ item.transaction.reference_number }}
                         </div>
-                        <div style="font-size: 11px; color: #6b7280;">
+                        <div class="txn-cell-meta">
                             {{ item.transaction.get_reference_type_display }}
                         </div>
                     </td>
@@ -336,23 +609,24 @@
                             <span class="txn-qty-out">{{ item.transaction.free_quantity }}</span>
                             {% endif %}
                         {% elif item.transaction.free_quantity == 0 %}
-                        <span style="color: #9ca3af;">0</span>
+                        <span class="txn-qty-empty">0</span>
                         {% else %}
-                        <span style="color: #9ca3af;">-</span>
+                        <span class="txn-qty-empty">-</span>
                         {% endif %}
                     </td>
-                    <td>₹{{ item.transaction.rate|floatformat:2 }}</td>
-                    <td>₹{{ item.transaction.total_value|floatformat:2 }}</td>
+                    <td><span class="txn-money">₹{{ item.transaction.rate|floatformat:2 }}</span></td>
+                    <td><span class="txn-money">₹{{ item.transaction.total_value|floatformat:2 }}</span></td>
                     <td>
                         <span class="txn-balance">{{ item.balance|floatformat:2 }}</span>
                     </td>
-                    <td style="font-size: 12px; color: #6b7280;">
+                    <td class="txn-remarks">
                         {{ item.transaction.remarks|default:"-" }}
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         
         <!-- Pagination Controls -->
         {% if paginator.num_pages > 1 %}
@@ -409,8 +683,8 @@
         {% endif %}
         
         {% else %}
-        <div style="text-align: center; padding: 60px 20px; color: #6b7280;">
-            <i class="fas fa-inbox" style="font-size: 48px; margin-bottom: 15px; opacity: 0.3;"></i>
+        <div class="txn-empty-state">
+            <i class="fas fa-inbox" aria-hidden="true"></i>
             <p>No transactions found for this product.</p>
         </div>
         {% endif %}

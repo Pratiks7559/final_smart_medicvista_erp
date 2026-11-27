@@ -1316,3 +1316,563 @@ ValueError: Invalid expiry format
 2026-10-26 13:32:03,898 - core.combined_invoice_view - INFO - Moved challan entry to SupplierChallanMaster2: ASITUSS-A SYP 100ML - 123
 2026-10-26 13:32:03,899 - core.combined_invoice_view - INFO - Total 1 challan entries moved to SupplierChallanMaster2
 2026-10-26 13:32:03,900 - core.combined_invoice_view - INFO - Invoice 1234 created successfully with 1 products
+2026-11-24 10:19:59,135 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:19:59,136 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:19:59,136 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:19:59,136 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:19:59,136 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:19:59,137 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:19:59,137 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:19:59,139 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:19:59,144 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:19:59,144 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:19:59,144 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:19:59,145 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:19:59,145 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:19:59,146 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:19:59,146 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:19:59,147 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:23:37,153 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:23:37,153 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:23:37,153 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:23:37,153 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:23:37,154 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:23:37,154 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:23:37,155 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:23:37,155 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:23:37,159 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:23:37,159 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:23:37,159 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:23:37,159 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:23:37,159 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:23:37,160 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:23:37,160 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:23:37,161 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:46:16,692 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:46:16,692 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:46:16,693 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:46:16,693 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:46:16,693 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:46:16,695 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:46:16,695 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:46:16,698 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:46:16,706 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:46:16,707 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:46:16,707 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:46:16,708 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:46:16,708 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:46:16,710 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:46:16,710 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:46:16,712 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:55:05,297 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:55:05,298 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:55:05,298 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:55:05,299 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:55:05,299 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:55:05,301 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:55:05,301 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:55:05,304 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:55:05,313 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:55:05,313 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:55:05,314 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:55:05,315 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:55:05,315 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:55:05,317 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:55:05,317 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:55:05,319 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:55:54,201 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:55:54,202 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:55:54,203 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:55:54,203 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:55:54,203 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:55:54,205 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:55:54,205 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:55:54,207 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:55:54,212 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:55:54,213 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:55:54,213 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:55:54,213 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:55:54,214 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:55:54,215 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:55:54,215 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:55:54,216 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:56:57,184 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:56:57,184 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:56:57,185 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:56:57,185 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:56:57,185 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:56:57,186 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:56:57,187 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:56:57,189 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 10:56:57,195 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 10:56:57,196 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 10:56:57,196 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 10:56:57,196 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 10:56:57,196 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 10:56:57,198 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 10:56:57,198 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 10:56:57,199 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:06:18,246 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['z704rMy71E3swDJJYMNmrBqXV57fpRCyFscdXTcygNQv3a2UssZOGqpQ8RpVxupe'], 'invoice_date': ['2027-03-01'], 'invoice_no': ['193'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['126.00'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['6.00'], 'whole_disc_type': ['percentage'], 'apply_return_credit': ['on'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"248","batch_no":"12","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 11:06:18,264 - core.combined_invoice_view - INFO - Products data received: [{"productid":"248","batch_no":"12","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 11:06:18,264 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:06:18,269 - core.combined_invoice_view - INFO - Invoice created with ID: 135062
+2026-11-24 11:06:18,277 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 11:06:18,278 - core.combined_invoice_view - INFO - Product ASHMIK 250 INJ 2ML: Base=120.0, CGST=3.0, SGST=3.0, Total=126.0
+2026-11-24 11:06:18,572 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASHMIK 250 INJ 2ML, Batch: 12, Qty: 10.0, Free Qty: 0.0
+2026-11-24 11:06:18,606 - core.combined_invoice_view - INFO - Invoice 193 created successfully with 1 products
+2026-11-24 11:22:28,169 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:22:28,170 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:22:28,170 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:22:28,171 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:22:28,171 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:22:28,172 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:22:28,172 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:22:28,174 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:22:28,180 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:22:28,180 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:22:28,180 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:22:28,180 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:22:28,180 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:22:28,181 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:22:28,181 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:22:28,183 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:23:00,593 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:23:00,594 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:23:00,594 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:23:00,594 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:23:00,594 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:23:00,595 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:23:00,595 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:23:00,597 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:23:00,601 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:23:00,601 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:23:00,601 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:23:00,602 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:23:00,602 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:23:00,603 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:23:00,603 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:23:00,604 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:25:18,756 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:25:18,757 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:25:18,757 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:25:18,758 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:25:18,758 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:25:18,761 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:25:18,761 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:25:18,764 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:25:18,770 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:25:18,771 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:25:18,771 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:25:18,772 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:25:18,772 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:25:18,773 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:25:18,773 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:25:18,775 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:25:58,706 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:25:58,707 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:25:58,707 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:25:58,707 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:25:58,707 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:25:58,708 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:25:58,709 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:25:58,714 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:25:58,721 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:25:58,721 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:25:58,722 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:25:58,722 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:25:58,723 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:25:58,724 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:25:58,725 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:25:58,728 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:27:30,085 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:27:30,086 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:27:30,086 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:27:30,086 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:27:30,086 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:27:30,088 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:27:30,088 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:27:30,090 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:27:30,097 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:27:30,098 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:27:30,098 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:27:30,098 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:27:30,098 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:27:30,099 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:27:30,100 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:27:30,101 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:28:36,340 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:28:36,341 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:28:36,341 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:28:36,341 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:28:36,341 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:28:36,342 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:28:36,343 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:28:36,344 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:28:36,348 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:28:36,349 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:28:36,349 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:28:36,349 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:28:36,349 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:28:36,350 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:28:36,350 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:28:36,352 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:28:49,353 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:28:49,353 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:28:49,354 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:28:49,354 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:28:49,354 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:28:49,354 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:28:49,355 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:28:49,356 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 11:28:49,359 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 11:28:49,360 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 11:28:49,360 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 11:28:49,360 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 11:28:49,360 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 11:28:49,361 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 11:28:49,361 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 11:28:49,362 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:15:02,870 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:15:02,871 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:15:02,871 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:15:02,872 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:15:02,872 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:15:02,873 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:15:02,873 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:15:02,876 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:15:02,883 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:15:02,883 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:15:02,883 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:15:02,884 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:15:02,884 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:15:02,885 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:15:02,885 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:15:02,887 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:24:07,701 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['NdgdJXW6b9Rfnklhu0reKOD6hA7fTJFHTysmf4AxqiEiUREsYGDGZDCZumpV1msn'], 'invoice_date': ['2027-02-03'], 'invoice_no': ['111109'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['25.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['1.20'], 'whole_disc_type': ['percentage'], 'apply_return_credit': ['on'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"99","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"2","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 13:24:07,723 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"99","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"2","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 13:24:07,724 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:24:07,731 - core.combined_invoice_view - INFO - Invoice created with ID: 135063
+2026-11-24 13:24:07,738 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 13:24:07,739 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=24.0, CGST=0.6, SGST=0.6, Total=25.2
+2026-11-24 13:24:07,816 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 99, Qty: 2.0, Free Qty: 0.0
+2026-11-24 13:24:07,854 - core.combined_invoice_view - INFO - Invoice 111109 created successfully with 1 products
+2026-11-24 13:31:11,185 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:31:11,185 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:31:11,186 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:31:11,186 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:31:11,186 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:31:11,187 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:31:11,188 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:31:11,191 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:31:11,198 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:31:11,198 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:31:11,199 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:31:11,199 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:31:11,199 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:31:11,200 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:31:11,201 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:31:11,202 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:32:27,701 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:32:27,702 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:32:27,702 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:32:27,703 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:32:27,703 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:32:27,704 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:32:27,705 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:32:27,708 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:32:27,714 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:32:27,715 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:32:27,715 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:32:27,715 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:32:27,715 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:32:27,716 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:32:27,717 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:32:27,718 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:33:15,478 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:33:15,479 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:33:15,480 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:33:15,480 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:33:15,481 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:33:15,482 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:33:15,483 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:33:15,486 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:33:15,492 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:33:15,493 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:33:15,493 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:33:15,493 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:33:15,494 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:33:15,496 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:33:15,496 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:33:15,498 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:47:29,002 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:47:29,003 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:47:29,003 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:47:29,004 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:47:29,006 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:47:29,009 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:47:29,009 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:47:29,015 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 13:47:29,025 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 13:47:29,026 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 13:47:29,026 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 13:47:29,026 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 13:47:29,027 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 13:47:29,028 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 13:47:29,028 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 13:47:29,030 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:44:55,671 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:44:55,671 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:44:55,672 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:44:55,672 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:44:55,672 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:44:55,673 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:44:55,674 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:44:55,676 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:44:55,683 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:44:55,684 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:44:55,684 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:44:55,684 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:44:55,684 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:44:55,685 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:44:55,686 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:44:55,688 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:48:04,079 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['mBISBKFd1x1ar4Yvso2wSEYdeKFscKe5sWU17RjEgGOdYBhGW4eY7tX6rwX8kn1L'], 'invoice_date': ['2027-02-01'], 'invoice_no': ['11111'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['151.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['7.20'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"12","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 14:48:04,092 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"12","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 14:48:04,092 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:48:04,097 - core.combined_invoice_view - INFO - Invoice created with ID: 135064
+2026-11-24 14:48:04,103 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 14:48:04,104 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=144.0, CGST=3.6, SGST=3.6, Total=151.2
+2026-11-24 14:48:04,176 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 12, Qty: 12.0, Free Qty: 0.0
+2026-11-24 14:48:04,189 - core.combined_invoice_view - INFO - Invoice 11111 created successfully with 1 products
+2026-11-24 14:48:33,051 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:48:33,052 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:48:33,052 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:48:33,053 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:48:33,053 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:48:33,055 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:48:33,055 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:48:33,057 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:48:33,064 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:48:33,065 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:48:33,065 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:48:33,065 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:48:33,066 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:48:33,067 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:48:33,068 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:48:33,071 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:49:36,331 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:49:36,331 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:49:36,331 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:49:36,332 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:49:36,332 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:49:36,332 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:49:36,333 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:49:36,334 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:49:36,337 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:49:36,338 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:49:36,338 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:49:36,338 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:49:36,338 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:49:36,339 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:49:36,339 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:49:36,340 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:57:17,541 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:57:17,541 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:57:17,541 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:57:17,542 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:57:17,542 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:57:17,543 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:57:17,543 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:57:17,544 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:57:17,549 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:57:17,549 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:57:17,549 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:57:17,550 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:57:17,550 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:57:17,551 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:57:17,551 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:57:17,552 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:58:20,709 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:58:20,709 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:58:20,709 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:58:20,709 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:58:20,710 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:58:20,710 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:58:20,711 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:58:20,712 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:58:20,716 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:58:20,717 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:58:20,717 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:58:20,717 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:58:20,717 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:58:20,718 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:58:20,718 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:58:20,719 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:59:41,535 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:59:41,536 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:59:41,536 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:59:41,536 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:59:41,536 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:59:41,537 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:59:41,537 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:59:41,538 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 14:59:41,543 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 14:59:41,543 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 14:59:41,544 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 14:59:41,544 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 14:59:41,544 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 14:59:41,545 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 14:59:41,545 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 14:59:41,546 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 15:00:30,937 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 15:00:30,937 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 15:00:30,938 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 15:00:30,938 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 15:00:30,938 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 15:00:30,939 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 15:00:30,939 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 15:00:30,940 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 15:00:30,947 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 15:00:30,947 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 15:00:30,947 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 15:00:30,947 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 15:00:30,948 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 15:00:30,948 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 15:00:30,949 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 15:00:30,950 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 15:02:40,126 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['2iKmaib5bvOgGnO5RkO690hNtkPiDKQK8DWvGpPwqEBjdU7gl00yoPgGG67YLnDq'], 'invoice_date': ['2027-02-02'], 'invoice_no': ['183838'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['151.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_1': ['percentage'], 'total_tax': ['7.20'], 'whole_disc_type': ['percentage'], 'apply_supplier_advance': ['on'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"39","expiry":"12-2037","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 15:02:40,139 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"39","expiry":"12-2037","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 15:02:40,140 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 15:02:40,144 - core.combined_invoice_view - INFO - Invoice created with ID: 135065
+2026-11-24 15:02:40,151 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 15:02:40,152 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=144.0, CGST=3.6, SGST=3.6, Total=151.2
+2026-11-24 15:02:40,242 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 39, Qty: 12.0, Free Qty: 0.0
+2026-11-24 15:02:40,289 - core.combined_invoice_view - INFO - Invoice 183838 created successfully with 1 products
+2026-11-24 18:23:44,387 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:23:44,388 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:23:44,388 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:23:44,388 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:23:44,388 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:23:44,389 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:23:44,389 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:23:44,390 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:23:44,395 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:23:44,396 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:23:44,396 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:23:44,396 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:23:44,396 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:23:44,397 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:23:44,398 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:23:44,398 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:26:56,613 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:26:56,614 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:26:56,615 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:26:56,615 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:26:56,616 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:26:56,617 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:26:56,617 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:26:56,619 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:26:56,624 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:26:56,624 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:26:56,624 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:26:56,625 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:26:56,625 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:26:56,626 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:26:56,626 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:26:56,627 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:29:43,641 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:29:43,642 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:29:43,642 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:29:43,643 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:29:43,643 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:29:43,644 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:29:43,645 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:29:43,648 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:29:43,658 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:29:43,658 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:29:43,659 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:29:43,660 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:29:43,660 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:29:43,662 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:29:43,665 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:29:43,666 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:39:44,861 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:39:44,862 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:39:44,862 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:39:44,863 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:39:44,863 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:39:44,864 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:39:44,865 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:39:44,866 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:39:44,874 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:39:44,875 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:39:44,875 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:39:44,875 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:39:44,876 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:39:44,878 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:39:44,878 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:39:44,879 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:45:57,823 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Cash'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:45:57,824 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:45:57,824 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:45:57,824 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:45:57,824 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:45:57,825 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:45:57,825 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:45:57,826 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 18:45:57,830 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'invoice_date': ['2026-06-01'], 'products_data': ['[]'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['40.50']}>
+2026-11-24 18:45:57,830 - core.combined_invoice_view - INFO - Products data received: []
+2026-11-24 18:45:57,831 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 18:45:57,831 - core.combined_invoice_view - INFO - Invoice being created without products - header only
+2026-11-24 18:45:57,831 - core.combined_invoice_view - INFO - Creating invoice without valid products - header only invoice
+2026-11-24 18:45:57,832 - core.combined_invoice_view - INFO - Invoice created with ID: 12
+2026-11-24 18:45:57,832 - core.combined_invoice_view - INFO - Invoice PUR-100 created without products - header only
+2026-11-24 18:45:57,833 - core.combined_invoice_view - INFO - Invoice PUR-100 created successfully with 0 products
+2026-11-24 20:39:30,112 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['QLHxA91Lum9ClHvk8tl0AFO0ok3T0NpgW6TG6gFcJvWFSeOvC9xsPuNTB6lz8qcW'], 'invoice_date': ['2027-02-01'], 'invoice_no': ['11'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['126.00'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['6.00'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"122","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 20:39:30,128 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"122","expiry":"12-2034","mrp":"12","purchase_rate":"12","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 20:39:30,128 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 20:39:30,136 - core.combined_invoice_view - INFO - Invoice created with ID: 135066
+2026-11-24 20:39:30,142 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 20:39:30,143 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=120.0, CGST=3.0, SGST=3.0, Total=126.0
+2026-11-24 20:39:30,263 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 122, Qty: 10.0, Free Qty: 0.0
+2026-11-24 20:39:30,277 - core.combined_invoice_view - INFO - Invoice 11 created successfully with 1 products
+2026-11-24 22:09:46,263 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['I9iHQJyTe8EfUGbaElQep6e92dTmzRuJVoF8zonTL2PsTCBw6tlKjjgmeEqa9nYi'], 'invoice_date': ['2026-02-01'], 'invoice_no': ['17'], 'supplierid': ['3'], 'transport_charges': ['0'], 'invoice_total': ['151.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['7.20'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"12","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-24 22:09:46,274 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"12","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-24 22:09:46,275 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-24 22:09:46,278 - core.combined_invoice_view - INFO - Invoice created with ID: 135067
+2026-11-24 22:09:46,284 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-24 22:09:46,284 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=144.0, CGST=3.6, SGST=3.6, Total=151.2
+2026-11-24 22:09:46,371 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 12, Qty: 12.0, Free Qty: 0.0
+2026-11-24 22:09:46,380 - core.combined_invoice_view - INFO - Invoice 17 created successfully with 1 products
+2026-11-25 14:35:21,464 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['izHmc0Uiu5NszUlwxQkXlzBKR3VqjqMlvO4NVFJi1ZYFyQLSZYPtfMDX3useTWgU'], 'invoice_date': ['2026-02-01'], 'invoice_no': ['1234'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['105.00'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['5.00'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"254","batch_no":"1234","expiry":"12-2034","mrp":"12","purchase_rate":"10","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-25 14:35:21,480 - core.combined_invoice_view - INFO - Products data received: [{"productid":"254","batch_no":"1234","expiry":"12-2034","mrp":"12","purchase_rate":"10","quantity":"10","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-25 14:35:21,480 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-25 14:35:21,484 - core.combined_invoice_view - INFO - Invoice created with ID: 135068
+2026-11-25 14:35:21,488 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-25 14:35:21,488 - core.combined_invoice_view - INFO - Product ASITUSS-A SYP 100ML: Base=100.0, CGST=2.5, SGST=2.5, Total=105.0
+2026-11-25 14:35:21,550 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASITUSS-A SYP 100ML, Batch: 1234, Qty: 10.0, Free Qty: 0.0
+2026-11-25 14:35:21,562 - core.combined_invoice_view - INFO - Invoice 1234 created successfully with 1 products
+2026-11-25 14:41:10,747 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['iAeEcGwQ2Ie2ojUO79PoWGJ0BQn45JbPvPB5VllQzCpfnfkazhkUQTLdNhUSFfFo'], 'invoice_date': ['2026-02-01'], 'invoice_no': ['0000'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['151.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['7.20'], 'whole_disc_type': ['percentage'], 'apply_return_credit': ['on'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"256","batch_no":"121","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-25 14:41:10,763 - core.combined_invoice_view - INFO - Products data received: [{"productid":"256","batch_no":"121","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-25 14:41:10,764 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-25 14:41:10,770 - core.combined_invoice_view - INFO - Invoice created with ID: 135069
+2026-11-25 14:41:10,779 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-25 14:41:10,780 - core.combined_invoice_view - INFO - Product ASTE-5 SKIN CREAM 15GM: Base=144.0, CGST=3.6, SGST=3.6, Total=151.2
+2026-11-25 14:41:10,866 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASTE-5 SKIN CREAM 15GM, Batch: 121, Qty: 12.0, Free Qty: 0.0
+2026-11-25 14:41:10,910 - core.combined_invoice_view - INFO - Invoice 0000 created successfully with 1 products
+2026-11-25 15:45:48,658 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['2PuHXXPBggcMXaRVxXl26RR2N2AOB8nnf4R8GCEBNanZW6hhZ5Qy04TfZt7CbERW'], 'invoice_date': ['2027-02-01'], 'invoice_no': ['1111'], 'supplierid': ['1'], 'transport_charges': ['0'], 'invoice_total': ['151.20'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['7.20'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"246","batch_no":"1234","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-25 15:45:48,685 - core.combined_invoice_view - INFO - Products data received: [{"productid":"246","batch_no":"1234","expiry":"12-2033","mrp":"12","purchase_rate":"12","quantity":"12","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-25 15:45:48,686 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-25 15:45:48,690 - core.combined_invoice_view - INFO - Invoice created with ID: 135070
+2026-11-25 15:45:48,695 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-25 15:45:48,696 - core.combined_invoice_view - INFO - Product ASHCLAV 1.2 IV 1.2 GM: Base=144.0, CGST=3.6, SGST=3.6, Total=151.2
+2026-11-25 15:45:48,808 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASHCLAV 1.2 IV 1.2 GM, Batch: 1234, Qty: 12.0, Free Qty: 0.0
+2026-11-25 15:45:48,824 - core.combined_invoice_view - INFO - Invoice 1111 created successfully with 1 products
+2026-11-26 15:20:19,810 - core.combined_invoice_view - INFO - POST data received: <QueryDict: {'csrfmiddlewaretoken': ['Q1D3vrlB0J9XPVoYqERQEmtcPlIn3GLR3g0ue6aBxDkaOROkSMmmyzvp1MfbDcfq'], 'invoice_date': ['2027-02-01'], 'invoice_no': ['101019'], 'supplierid': ['3'], 'transport_charges': ['0'], 'invoice_total': ['12600.00'], 'whole_discount_amount': ['0.00'], 'whole_discount_type': ['percentage'], 'discount_mode_value': ['product_wise'], 'disc_type_0': ['percentage'], 'total_tax': ['600.00'], 'whole_disc_type': ['percentage'], 'initial_payment_mode': ['Credit'], 'initial_payment_amount': ['0.00'], 'products_data': ['[{"productid":"255","batch_no":"111","expiry":"12-2023","mrp":"12","purchase_rate":"120","quantity":"100","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]'], 'is_from_challan': ['false']}>
+2026-11-26 15:20:19,822 - core.combined_invoice_view - INFO - Products data received: [{"productid":"255","batch_no":"111","expiry":"12-2023","mrp":"12","purchase_rate":"120","quantity":"100","free_qty":"0","scheme":"0","discount":"0","cgst":"2.5","sgst":"2.5","calculation_mode":"percentage","rate_a":"0","rate_b":"0","rate_c":"0","from_challan":false,"challan_no":"","challan_date":""}]
+2026-11-26 15:20:19,823 - core.combined_invoice_view - INFO - Challan flag: false
+2026-11-26 15:20:19,832 - core.combined_invoice_view - INFO - Invoice created with ID: 135071
+2026-11-26 15:20:19,840 - core.combined_invoice_view - INFO - Challan data received: challan_no=, challan_date=
+2026-11-26 15:20:19,840 - core.combined_invoice_view - INFO - Product ASONE TABS 100 TABS: Base=12000.0, CGST=300.0, SGST=300.0, Total=12600.0
+2026-11-26 15:20:20,157 - core.combined_invoice_view - INFO - PURCHASE CREATED: ASONE TABS 100 TABS, Batch: 111, Qty: 100.0, Free Qty: 0.0
+2026-11-26 15:20:20,172 - core.combined_invoice_view - INFO - Invoice 101019 created successfully with 1 products

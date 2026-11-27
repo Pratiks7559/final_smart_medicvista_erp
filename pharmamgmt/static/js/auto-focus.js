@@ -24,6 +24,16 @@ window.addEventListener('load', function() {
 
 function autoFocusFirstInput() {
     console.log('🔍 Searching for first input...');
+
+    const dateDialog = document.getElementById('combinedInvoiceDateDialog');
+    if (dateDialog) {
+        if (dateDialog.dataset.completed === 'true') {
+            return false;
+        }
+        if (dateDialog.style.display !== 'none' && getComputedStyle(dateDialog).display !== 'none') {
+            return false;
+        }
+    }
     
     // Find ALL possible input elements
     const allInputs = document.querySelectorAll('input, select, textarea');

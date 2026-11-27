@@ -7,7 +7,6 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/sales_return_detail.css' %}">
 <style>
 /* THEME PROTECTION - Keeps existing CSS safe from theme changes */
 .sr-detail-container {
@@ -507,18 +506,24 @@ th, td { display: table-cell !important; }
         width: 100%;
     }
 }
-.sr-detail-btn {
-    color: rgb(253, 3, 253) !important;
+.text-danger {
+    color: #b91c1c !important;
+    font-weight: 700;
+}
+.rounded-amount {
+    color: #166534;
+    font-size: 1.1rem;
 }
 </style>
+<link rel="stylesheet" href="{% static 'css/sales_return_detail.css' %}">
 {% endblock %}
 
 {% block content %}
 <div class="sr-detail-container">
-    <div class="sr-detail-header" style="display: flex !important; visibility: visible !important; opacity: 1 !important; background: white !important; padding: 20px !important; margin-bottom: 20px !important; border: 1px solid #ddd !important; border-radius: 8px !important;">
-        <h1 class="sr-detail-title" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #212529 !important; font-size: 1.5rem !important; font-weight: bold !important; margin: 0 !important;">{{ title }}</h1>
-        <div class="sr-detail-actions" style="display: flex !important; visibility: visible !important; opacity: 1 !important; gap: 10px !important; flex-wrap: wrap !important;">
-            <button type="button" class="sr-detail-btn sr-detail-btn-primary" onclick="openEditSalesReturnModal()">
+    <div class="sr-detail-header">
+        <h1 class="sr-detail-title">{{ title }}</h1>
+        <div class="sr-detail-actions">
+            <button type="button" class="sr-detail-btn sr-detail-btn-primary" title="Edit Return (Ctrl+E)" onclick="openEditSalesReturnModal()">
                 <i class="sr-detail-edit-icon"></i> Edit Return
             </button>
             <a href="{% url 'print_gst_sales_return_invoice' return_id=return_invoice.return_sales_invoice_no %}" target="_blank" class="sr-detail-btn sr-detail-btn-success">
@@ -539,12 +544,12 @@ th, td { display: table-cell !important; }
         </div>
     </div>
     
-    <div class="sr-detail-card" style="display: block !important; visibility: visible !important; opacity: 1 !important; background: white !important; padding: 20px !important; border: 1px solid #ddd !important; border-radius: 8px !important; box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;">
+    <div class="sr-detail-card">
         <!-- Return Info -->
-        <div class="sr-detail-info-section" style="display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 20px !important; margin-bottom: 30px !important; visibility: visible !important; opacity: 1 !important;">
+        <div class="sr-detail-info-section">
             <div class="sr-detail-info-card">
-                <h6 class="sr-detail-info-title" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #212529 !important; font-weight: bold !important; margin-bottom: 15px !important;">Return Information</h6>
-                <table class="sr-detail-info-table" style="display: table !important; visibility: visible !important; opacity: 1 !important; width: 100% !important; border-collapse: collapse !important;">
+                <h6 class="sr-detail-info-title">Return Information</h6>
+                <table class="sr-detail-info-table">
                     <tr><td>Return No:</td><td>{{ return_invoice.return_sales_invoice_no }}</td></tr>
                     <tr><td>Date:</td><td>{{ return_invoice.return_sales_invoice_date|date:"d-m-Y" }}</td></tr>
                     <tr><td>Customer:</td><td>{{ return_invoice.return_sales_customerid.customer_name }}</td></tr>
@@ -552,25 +557,33 @@ th, td { display: table-cell !important; }
                 </table>
             </div>
             <div class="sr-detail-info-card">
-                <h6 class="sr-detail-info-title" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #212529 !important; font-weight: bold !important; margin-bottom: 15px !important;">Financial Summary</h6>
-                <table class="sr-detail-info-table" style="display: table !important; visibility: visible !important; opacity: 1 !important; width: 100% !important; border-collapse: collapse !important;">
+                <h6 class="sr-detail-info-title">Financial Summary</h6>
+                <table class="sr-detail-info-table">
                     <tr><td>Items Total:</td><td>₹{{ items_total|floatformat:2 }}</td></tr>
+                    <tr><td>Product-wise Discount:</td><td class="text-danger">− ₹{{ product_wise_discount_total|floatformat:2 }}</td></tr>
+                    <tr><td>Taxable Amount:</td><td>₹{{ taxable_amount_total|floatformat:2 }}</td></tr>
+                    <tr><td>Total CGST:</td><td>₹{{ total_cgst_amount|floatformat:2 }}</td></tr>
+                    <tr><td>Total SGST:</td><td>₹{{ total_sgst_amount|floatformat:2 }}</td></tr>
+                    <tr><td>Total Tax:</td><td>₹{{ total_tax_value|floatformat:2 }}</td></tr>
                     {% if return_invoice.return_sales_charges > 0 %}
                     <tr><td>Additional Charges:</td><td>₹{{ return_invoice.return_sales_charges|floatformat:2 }}</td></tr>
                     {% endif %}
                     {% if return_invoice.transport_charges > 0 %}
                     <tr><td>Transport Charges:</td><td>₹{{ return_invoice.transport_charges|floatformat:2 }}</td></tr>
                     {% endif %}
-                    <tr style="background: #f8f9fa;"><td><strong>Grand Total:</strong></td><td><strong class="rounded-amount" data-actual="{{ return_invoice.return_sales_invoice_total }}">₹{{ return_invoice.return_sales_invoice_total|floatformat:0 }}</strong></td></tr>
-                    <tr><td style="font-size: 10px; color: #666;">Actual Amount:</td><td style="font-size: 10px; color: #666;">₹{{ return_invoice.return_sales_invoice_total|floatformat:2 }}</td></tr>
-                    <tr><td>Refunded:</td><td>₹{{ return_invoice.return_sales_invoice_paid|floatformat:2 }}</td></tr>
+                    <tr><td>Whole Discount:</td><td class="text-danger">− ₹{{ whole_discount_total|floatformat:2 }}</td></tr>
+                    <tr class="sr-detail-total-row"><td><strong>Return Total:</strong></td><td><strong class="rounded-amount" data-actual="{{ return_invoice.return_sales_invoice_total }}">₹{{ return_invoice.return_sales_invoice_total|floatformat:0 }}</strong></td></tr>
+                    <tr class="sr-detail-actual-row"><td>Actual Amount:</td><td>₹{{ return_invoice.return_sales_invoice_total|floatformat:2 }}</td></tr>
+                    <tr><td>Refunded:</td><td>₹{{ return_invoice.refund_paid|floatformat:2 }}</td></tr>
+                    <tr><td>Credit Note:</td><td>{% if return_invoice.credit_note_issued %}Issued — ₹{{ return_invoice.return_sales_invoice_total|floatformat:2 }}{% else %}Not issued{% endif %}</td></tr>
+                    <tr><td>Credit Available:</td><td>₹{{ return_invoice.available_credit|floatformat:2 }}</td></tr>
                     <tr><td><strong>Balance:</strong></td><td><strong>₹{{ return_invoice.balance_due|floatformat:2 }}</strong></td></tr>
                 </table>
             </div>
         </div>
 
         <!-- Return Items -->
-        <h5 class="sr-detail-section-title" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #212529 !important; font-size: 1.25rem !important; font-weight: bold !important; margin: 30px 0 15px 0 !important; padding-bottom: 10px !important; border-bottom: 2px solid #007bff !important;">Return Items</h5>
+        <h5 class="sr-detail-section-title">Return Items</h5>
         {% if return_items %}
         <div class="sr-detail-table-responsive">
             <table class="sr-detail-items-table">
@@ -642,7 +655,7 @@ th, td { display: table-cell !important; }
         {% endif %}
 
         <!-- Payments Section -->
-        <h5 class="sr-detail-section-title" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #212529 !important; font-size: 1.25rem !important; font-weight: bold !important; margin: 30px 0 15px 0 !important; padding-bottom: 10px !important; border-bottom: 2px solid #007bff !important;">Refund Payments</h5>
+        <h5 class="sr-detail-section-title">Refund Payments</h5>
         {% if payments %}
         <div class="sr-detail-table-responsive">
             <table class="sr-detail-payments-table">
@@ -742,11 +755,26 @@ th, td { display: table-cell !important; }
                     </div>
                     <div class="edit-return-field">
                         <label>Additional Charges</label>
-                        <input type="number" id="editReturnCharges" class="form-control" value="{{ return_invoice.return_sales_charges }}" step="0.01" min="0" onchange="calculateEditReturnTotal()">
+                        <input type="number" id="editReturnCharges" class="form-control" value="{{ return_invoice.return_sales_charges }}" step="0.01" min="0" oninput="calculateEditReturnTotal()">
                     </div>
                     <div class="edit-return-field">
                         <label>Transport Charges</label>
-                        <input type="number" id="editTransportCharges" class="form-control" value="{{ return_invoice.transport_charges|default:0 }}" step="0.01" min="0" onchange="calculateEditReturnTotal()">
+                        <input type="number" id="editTransportCharges" class="form-control" value="{{ return_invoice.transport_charges|default:0 }}" step="0.01" min="0" oninput="calculateEditReturnTotal()">
+                    </div>
+                    <div class="edit-return-field">
+                        <label>Total Tax</label>
+                        <input type="number" id="editReturnTotalTaxAmount" class="form-control" value="{{ total_tax_value|floatformat:2 }}" step="0.01" min="0" data-user-edited="{% if total_tax_is_manual %}true{% else %}false{% endif %}" oninput="this.dataset.userEdited='true'; calculateEditReturnTotal()">
+                    </div>
+                </div>
+                <div class="edit-return-header-row" style="margin-top:12px;">
+                    <div class="edit-return-field" style="flex:1; min-width:280px;">
+                        <label>Whole Discount</label>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                            <label style="font-size:0.8rem; margin:0;"><input type="radio" name="edit_sales_return_whole_disc_type" value="flat" {% if return_invoice.whole_discount_type == 'flat' %}checked{% endif %} onchange="calculateEditReturnTotal()"> Flat ₹</label>
+                            <label style="font-size:0.8rem; margin:0;"><input type="radio" name="edit_sales_return_whole_disc_type" value="percentage" {% if return_invoice.whole_discount_type != 'flat' %}checked{% endif %} onchange="calculateEditReturnTotal()"> %</label>
+                            <input type="number" id="editSalesReturnWholeDiscountAmount" class="form-control" value="{{ return_invoice.whole_discount_amount|default:0|floatformat:2 }}" data-saved-amount="{{ return_invoice.whole_discount_amount|default:0 }}" data-initialized="false" step="any" min="0" oninput="calculateEditReturnTotal()" style="max-width:120px; display:inline-block;">
+                            <span style="color:#c62828;">− ₹<span id="editSalesReturnWholeDiscountDeducted">0.00</span></span>
+                        </div>
                     </div>
                 </div>
                 
@@ -798,16 +826,22 @@ th, td { display: table-cell !important; }
                                     </td>
                                     <td><input type="text" class="form-control form-control-sm expiry" value="{{ item.return_product_expiry|expiry_mmyyyy }}" placeholder="MM-YYYY" maxlength="7" required></td>
                                     <td><input type="number" class="form-control form-control-sm mrp" value="{{ item.return_product_MRP }}" step="0.01" required></td>
-                                    <td><input type="number" class="form-control form-control-sm return-rate" value="{{ item.return_sale_rate }}" step="0.01" data-row-index="{{ forloop.counter0 }}" required></td>
+                                    <td><input type="number" class="form-control form-control-sm return-rate" value="{{ item.return_sale_rate }}" min="0" step="0.01" data-row-index="{{ forloop.counter0 }}" oninput="calculateEditReturnRowTotal({{ forloop.counter0 }})" required></td>
                                     <td>
-                                        <input type="number" class="form-control form-control-sm return-qty" value="{{ item.return_sale_quantity }}" step="0.01" data-row-index="{{ forloop.counter0 }}" required>
+                                        <input type="number" class="form-control form-control-sm return-qty" value="{{ item.return_sale_quantity }}" min="0" step="0.01" data-row-index="{{ forloop.counter0 }}" oninput="calculateEditReturnRowTotal({{ forloop.counter0 }})" required>
                                         <div class="stock-info-edit" style="display: none;"></div>
                                         <div class="stock-error-edit" style="display: none;"></div>
                                     </td>
                                     <td><input type="number" class="form-control form-control-sm return-free-qty" value="{{ item.return_sale_free_qty|default:0 }}" step="0.01" min="0"></td>
-                                    <td><input type="number" class="form-control form-control-sm discount" value="{{ item.return_sale_discount }}" step="0.01" data-row-index="{{ forloop.counter0 }}"></td>
-                                    <td><input type="number" class="form-control form-control-sm cgst" value="{{ item.return_sale_cgst }}" step="0.01" data-row-index="{{ forloop.counter0 }}"></td>
-                                    <td><input type="number" class="form-control form-control-sm sgst" value="{{ item.return_sale_sgst }}" step="0.01" data-row-index="{{ forloop.counter0 }}"></td>
+                                    <td>
+                                        <input type="number" class="form-control form-control-sm discount" value="{{ item.return_sale_discount|default:0 }}" min="0" max="100" step="0.01" data-row-index="{{ forloop.counter0 }}" oninput="calculateEditReturnRowTotal({{ forloop.counter0 }})" style="margin-bottom:4px;">
+                                        <div style="display:flex;gap:6px;align-items:center;font-size:0.7rem;">
+                                            <span style="color:#475569; font-weight:600;">%</span>
+                                            <input type="hidden" name="edit_sales_return_discount_type_{{ forloop.counter0 }}" class="discount-mode" value="percentage">
+                                        </div>
+                                    </td>
+                                    <td><input type="number" class="form-control form-control-sm cgst" value="{{ item.return_sale_cgst }}" min="0" step="0.01" data-row-index="{{ forloop.counter0 }}" oninput="calculateEditReturnRowTotal({{ forloop.counter0 }})"></td>
+                                    <td><input type="number" class="form-control form-control-sm sgst" value="{{ item.return_sale_sgst }}" min="0" step="0.01" data-row-index="{{ forloop.counter0 }}" oninput="calculateEditReturnRowTotal({{ forloop.counter0 }})"></td>
                                     <td>
                                         <select class="form-control form-control-sm reason">
                                             <option value="">Select Reason</option>
@@ -827,13 +861,61 @@ th, td { display: table-cell !important; }
                         </table>
                     </div>
                     <div class="total-section">
+                        <div class="return-total-breakdown-box" style="margin-bottom:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px; text-align:left;">
+                            <div style="font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#475569; margin-bottom:8px;">Return Invoice Breakdown</div>
+                            <div style="display:grid; gap:8px;">
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Item Total:</span><strong id="editReturnItemTotal">₹{{ items_total|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Product-wise Discount:</span><strong id="editReturnProductDiscount" class="text-danger">− ₹{{ product_wise_discount_total|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Taxable Amount:</span><strong id="editReturnTaxableAmount">₹{{ taxable_amount_total|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Total CGST:</span><strong id="editReturnTotalCGST">₹{{ total_cgst_amount|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Total SGST:</span><strong id="editReturnTotalSGST">₹{{ total_sgst_amount|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Total Tax:</span><strong id="editReturnTotalTaxDisplay">₹{{ total_tax_value|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Charges:</span><strong id="editReturnChargesDisplay">₹{{ charges_total|floatformat:2 }}</strong></div>
+                                <div style="display:flex; justify-content:space-between; gap:12px;"><span>Whole Discount:</span><strong id="editReturnWholeDiscountDisplay" class="text-danger">− ₹{{ whole_discount_total|floatformat:2 }}</strong></div>
+                            </div>
+                        </div>
                         <strong>Return Total: ₹<span id="editReturnTotal">{{ return_invoice.return_sales_invoice_total }}</span></strong>
+                        <div id="editSalesReturnSettlement"
+                             class="return-settlement-edit"
+                             data-saved-total="{{ return_invoice.return_sales_invoice_total|floatformat:2 }}"
+                             data-calculated-total="{{ return_invoice.return_sales_invoice_total|floatformat:2 }}"
+                             data-applied-credit="{{ credit_adjusted_amount|default:0|floatformat:2 }}">
+                            <h6>Refund and Sales Return Credit Note</h6>
+                            <label class="return-settlement-option">
+                                <input type="checkbox" id="editSalesRefundSelected"
+                                       {% if return_invoice.refund_paid > 0 %}checked{% endif %}>
+                                <span>Refund paid to customer <strong>(Debit in customer ledger)</strong></span>
+                            </label>
+                            <div id="editSalesRefundAmountSection" class="return-settlement-amount">
+                                <label for="editSalesRefundAmount">Refund paid amount</label>
+                                <input type="number" id="editSalesRefundAmount" class="form-control"
+                                       value="{{ return_invoice.refund_paid|floatformat:2 }}" min="0.01" step="0.01">
+                            </div>
+                            <label class="return-settlement-option">
+                                <input type="checkbox" id="editSalesCreditNoteSelected"
+                                       {% if return_invoice.credit_note_issued or credit_adjusted_amount %}checked{% endif %}
+                                       {% if credit_adjusted_amount %}disabled{% endif %}>
+                                <span>Create customer credit note <strong>(Credit in customer ledger)</strong></span>
+                            </label>
+                            <div class="return-settlement-summary">
+                                <div>Credit note amount: ₹<strong id="editSalesCreditNoteAmount">0.00</strong></div>
+                                <div>Credit available after refund and previous adjustments: ₹<strong id="editSalesCreditAvailable">0.00</strong></div>
+                            </div>
+                            {% if credit_adjusted_amount %}
+                            <small class="return-settlement-help">A credit note already applied to a sales invoice cannot be cancelled here.</small>
+                            {% endif %}
+                            <small class="return-settlement-help">Refund and credit-note entries are posted once; applying a credit note to an invoice does not create another ledger entry.</small>
+                        </div>
+                        <small class="return-ledger-impact-note">
+                            Customer ledger impact: sales return credit note is a <strong>Credit</strong> and reduces the amount receivable from the customer.
+                        </small>
                     </div>
                 </div>
             </form>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-secondary" onclick="closeEditSalesReturnModal()">Cancel</button>
+            <button type="button" class="btn btn-outline-primary" id="saveSalesReturnSettlementBtn" onclick="saveEditSalesReturnSettlement()">Save Settlement</button>
             <button type="button" class="btn btn-primary" onclick="saveEditSalesReturn()">Save Changes</button>
         </div>
     </div>
@@ -1026,29 +1108,185 @@ function updateCustomerInfo() {
 }
 
 function calculateEditReturnTotal() {
-    let total = 0;
-    document.querySelectorAll('.edit-return-row-total').forEach(span => {
-        total += parseFloat(span.textContent) || 0;
+    let subtotal = 0;
+    let totalDiscount = 0;
+    let taxable = 0;
+    let totalTax = 0;
+    let totalCgst = 0;
+    let totalSgst = 0;
+
+    document.querySelectorAll('#editReturnProductRows tr').forEach(row => {
+        const rate = parseFloat(row.querySelector('.return-rate')?.value) || 0;
+        const qty = parseFloat(row.querySelector('.return-qty')?.value) || 0;
+        const discount = parseFloat(row.querySelector('.discount')?.value) || 0;
+        const cgst = parseFloat(row.querySelector('.cgst')?.value) || 0;
+        const sgst = parseFloat(row.querySelector('.sgst')?.value) || 0;
+
+        const base = rate * qty;
+        const rowDiscount = base * Math.min(discount, 100) / 100;
+        const afterDiscount = base - rowDiscount;
+        const rowCgst = afterDiscount * (cgst / 100);
+        const rowSgst = afterDiscount * (sgst / 100);
+        const rowTax = rowCgst + rowSgst;
+        const rowTotal = afterDiscount + rowTax;
+
+        subtotal += base;
+        totalDiscount += rowDiscount;
+        taxable += afterDiscount;
+        totalCgst += rowCgst;
+        totalSgst += rowSgst;
+        totalTax += rowTax;
+        row.querySelector('.edit-return-row-total').textContent = rowTotal.toFixed(2);
     });
-    
+
     const additionalCharges = parseFloat(document.getElementById('editReturnCharges').value) || 0;
     const transportCharges = parseFloat(document.getElementById('editTransportCharges').value) || 0;
-    const rawTotal = total + additionalCharges + transportCharges;
-    
-    // Round off: 10.50 → 11, 10.49 → 10
-    const roundedTotal = Math.round(rawTotal);
-    const roundoffAmount = roundedTotal - rawTotal;
-    
-    // Update display with round-off info
-    let displayHtml = roundedTotal.toString();
-    if (Math.abs(roundoffAmount) > 0.001) {
-        const sign = roundoffAmount > 0 ? '+' : '-';
-        displayHtml += ` <small style="font-size:0.8em;color:#666;">(${rawTotal.toFixed(2)} ${sign} ${Math.abs(roundoffAmount).toFixed(2)})</small>`;
+    const wholeType = document.querySelector('input[name="edit_sales_return_whole_disc_type"]:checked')?.value || 'percentage';
+    const wholeDiscountInput = document.getElementById('editSalesReturnWholeDiscountAmount');
+    const discountBase = taxable + totalTax + additionalCharges + transportCharges;
+    if (wholeDiscountInput.dataset.initialized !== 'true') {
+        const savedAmount = parseFloat(wholeDiscountInput.dataset.savedAmount) || 0;
+        wholeDiscountInput.value = wholeType === 'percentage' && discountBase > 0
+            ? String(savedAmount / discountBase * 100)
+            : savedAmount.toFixed(2);
+        wholeDiscountInput.dataset.initialized = 'true';
+    }
+    const wholeValue = parseFloat(wholeDiscountInput.value) || 0;
+    let wholeDiscount = 0;
+    if (wholeValue > 0) {
+        wholeDiscount = wholeType === 'flat'
+            ? Math.min(wholeValue, discountBase)
+            : Math.min((discountBase * wholeValue) / 100, discountBase);
+    }
+
+    const totalTaxInput = document.getElementById('editReturnTotalTaxAmount');
+    let effectiveTax = totalTax;
+    if (totalTaxInput) {
+        if (totalTaxInput.dataset.userEdited === 'true' && totalTaxInput.value !== '') {
+            effectiveTax = parseFloat(totalTaxInput.value) || 0;
+        } else {
+            totalTaxInput.value = totalTax.toFixed(2);
+        }
+        totalTaxInput.dataset.userEdited = totalTaxInput.dataset.userEdited || 'false';
+    }
+
+    const adjustedRawTotal = taxable + effectiveTax + additionalCharges + transportCharges - wholeDiscount;
+    const adjustedRoundedTotal = Math.round(adjustedRawTotal);
+    const adjustedRoundoffAmount = adjustedRoundedTotal - adjustedRawTotal;
+    const settlementPanel = document.getElementById('editSalesReturnSettlement');
+    if (settlementPanel) {
+        settlementPanel.dataset.calculatedTotal = Math.max(0, adjustedRawTotal).toFixed(2);
+    }
+
+    document.getElementById('editSalesReturnWholeDiscountDeducted').textContent = wholeDiscount.toFixed(2);
+    document.getElementById('editReturnItemTotal').textContent = `₹${subtotal.toFixed(2)}`;
+    document.getElementById('editReturnProductDiscount').textContent = `− ₹${totalDiscount.toFixed(2)}`;
+    document.getElementById('editReturnTaxableAmount').textContent = `₹${taxable.toFixed(2)}`;
+    document.getElementById('editReturnTotalCGST').textContent = `₹${totalCgst.toFixed(2)}`;
+    document.getElementById('editReturnTotalSGST').textContent = `₹${totalSgst.toFixed(2)}`;
+    document.getElementById('editReturnTotalTaxDisplay').textContent = `₹${effectiveTax.toFixed(2)}`;
+    document.getElementById('editReturnChargesDisplay').textContent = `₹${(additionalCharges + transportCharges).toFixed(2)}`;
+    document.getElementById('editReturnWholeDiscountDisplay').textContent = `− ₹${wholeDiscount.toFixed(2)}`;
+
+    let displayHtml = `(${subtotal.toFixed(2)} - ${totalDiscount.toFixed(2)} + ${(additionalCharges + transportCharges).toFixed(2)})`;
+    if (wholeDiscount > 0) displayHtml += ` - ${wholeDiscount.toFixed(2)} (whole discount)`;
+    if (Math.abs(adjustedRoundoffAmount) > 0.001) {
+        const sign = adjustedRoundoffAmount > 0 ? '+' : '-';
+        displayHtml += ` ${sign} ${Math.abs(adjustedRoundoffAmount).toFixed(2)} (round off) = <strong>${adjustedRoundedTotal}</strong>`;
+    } else {
+        displayHtml += ` = <strong>${adjustedRoundedTotal}</strong>`;
     }
     document.getElementById('editReturnTotal').innerHTML = displayHtml;
+    updateEditSalesReturnSettlementPreview();
+}
+
+function updateEditSalesReturnSettlementPreview() {
+    const panel = document.getElementById('editSalesReturnSettlement');
+    if (!panel) return;
+    const refundSelected = document.getElementById('editSalesRefundSelected').checked;
+    const refundInput = document.getElementById('editSalesRefundAmount');
+    const refundSection = document.getElementById('editSalesRefundAmountSection');
+    const creditSelected = document.getElementById('editSalesCreditNoteSelected').checked;
+    const creditSummary = panel.querySelector('.return-settlement-summary');
+    const total = Math.max(0, parseFloat(panel.dataset.calculatedTotal || '0') || 0);
+    const appliedCredit = Math.max(0, parseFloat(panel.dataset.appliedCredit || '0') || 0);
+    const refund = refundSelected ? Math.max(0, parseFloat(refundInput.value || '0') || 0) : 0;
+    refundSection.hidden = !refundSelected;
+    refundInput.required = refundSelected;
+    refundInput.max = total.toFixed(2);
+    creditSummary.hidden = !creditSelected;
+    document.getElementById('editSalesCreditNoteAmount').textContent =
+        creditSelected ? Math.max(0, total - refund).toFixed(2) : '0.00';
+    document.getElementById('editSalesCreditAvailable').textContent =
+        creditSelected ? Math.max(0, total - refund - appliedCredit).toFixed(2) : '0.00';
+}
+
+document.getElementById('editSalesRefundSelected').addEventListener('change', updateEditSalesReturnSettlementPreview);
+document.getElementById('editSalesRefundAmount').addEventListener('input', updateEditSalesReturnSettlementPreview);
+document.getElementById('editSalesCreditNoteSelected').addEventListener('change', updateEditSalesReturnSettlementPreview);
+
+function saveEditSalesReturnSettlement() {
+    const panel = document.getElementById('editSalesReturnSettlement');
+    const saveButton = document.getElementById('saveSalesReturnSettlementBtn');
+    const savedTotal = parseFloat(panel.dataset.savedTotal || '0') || 0;
+    const calculatedTotal = parseFloat(panel.dataset.calculatedTotal || '0') || 0;
+    if (Math.abs(savedTotal - calculatedTotal) > 0.005) {
+        alert('Save the return detail changes first, then update its settlement.');
+        return;
+    }
+
+    const refundSelected = document.getElementById('editSalesRefundSelected').checked;
+    const refundAmount = document.getElementById('editSalesRefundAmount').value;
+    const refundValue = refundSelected ? parseFloat(refundAmount) || 0 : 0;
+    const appliedCredit = parseFloat(panel.dataset.appliedCredit || '0') || 0;
+    const creditSelected = document.getElementById('editSalesCreditNoteSelected').checked;
+    if (refundSelected && (!(refundValue > 0) || refundValue > savedTotal + 0.005)) {
+        alert('Enter a refund amount greater than zero and no more than the return total.');
+        document.getElementById('editSalesRefundAmount').focus();
+        return;
+    }
+    if (refundValue + appliedCredit > savedTotal + 0.005) {
+        alert('Refund and credit already applied cannot exceed the return total.');
+        return;
+    }
+    if (refundSelected && creditSelected && refundValue >= savedTotal - 0.005) {
+        alert('The refund must leave a positive amount for the selected customer credit note.');
+        return;
+    }
+
+    const originalText = saveButton.textContent;
+    saveButton.disabled = true;
+    saveButton.textContent = 'Saving...';
+    fetch('/api/update-sales-return-settlement/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('#editSalesReturnForm [name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({
+            return_id: document.getElementById('editReturnId').value,
+            refund_selected: refundSelected,
+            refund_amount: refundSelected ? refundAmount : '0',
+            credit_note_issued: creditSelected
+        })
+    })
+    .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Unable to save settlement.');
+        return result;
+    })
+    .then(() => window.location.reload())
+    .catch(error => alert(error.message))
+    .finally(() => {
+        saveButton.disabled = false;
+        saveButton.textContent = originalText;
+    });
 }
 
 function saveEditSalesReturn() {
+    const form = document.getElementById('editSalesReturnForm');
+    if (!form.reportValidity()) return;
+
     const stockErrors = document.querySelectorAll('input[data-stock-error="true"]');
     if (stockErrors.length > 0) {
         alert('Cannot save! Please fix stock quantity errors first.');
@@ -1110,6 +1348,9 @@ function saveEditSalesReturn() {
         return_date: returnDate,
         return_charges: returnCharges,
         transport_charges: transportCharges,
+        total_tax: document.getElementById('editReturnTotalTaxAmount')?.value || 0,
+        whole_discount_amount: document.getElementById('editSalesReturnWholeDiscountAmount')?.value || 0,
+        whole_discount_type: document.querySelector('input[name="edit_sales_return_whole_disc_type"]:checked')?.value || 'percentage',
         products: products
     };
     
@@ -1160,19 +1401,20 @@ function saveEditSalesReturn() {
 function calculateEditReturnRowTotal(rowIndex) {
     const row = document.getElementById(`editReturnRow_${rowIndex}`);
     if (!row) return;
-    
+
     const rate = parseFloat(row.querySelector('.return-rate').value) || 0;
     const qty = parseFloat(row.querySelector('.return-qty').value) || 0;
     const discount = parseFloat(row.querySelector('.discount').value) || 0;
     const cgst = parseFloat(row.querySelector('.cgst').value) || 0;
     const sgst = parseFloat(row.querySelector('.sgst').value) || 0;
-    
+
     const subtotal = rate * qty;
-    const afterDiscount = subtotal - discount;
+    const discountAmount = subtotal * Math.min(discount, 100) / 100;
+    const afterDiscount = subtotal - discountAmount;
     const cgstAmount = (afterDiscount * cgst) / 100;
     const sgstAmount = (afterDiscount * sgst) / 100;
     const total = afterDiscount + cgstAmount + sgstAmount;
-    
+
     row.querySelector('.edit-return-row-total').textContent = total.toFixed(2);
     calculateEditReturnTotal();
 }
@@ -1403,16 +1645,16 @@ function quickSelectEditReturnProduct(productId, productName) {
         </td>
         <td><input type="text" class="form-control form-control-sm expiry" placeholder="MM-YYYY" maxlength="7" required></td>
         <td><input type="number" class="form-control form-control-sm mrp" step="0.01" required></td>
-        <td><input type="number" class="form-control form-control-sm return-rate" step="0.01" data-row-index="${currentRowIndex}" required></td>
+        <td><input type="number" class="form-control form-control-sm return-rate" min="0" step="0.01" data-row-index="${currentRowIndex}" oninput="calculateEditReturnRowTotal(${currentRowIndex})" required></td>
         <td>
-            <input type="number" class="form-control form-control-sm return-qty" step="0.01" data-row-index="${currentRowIndex}" required>
+            <input type="number" class="form-control form-control-sm return-qty" min="0" step="0.01" data-row-index="${currentRowIndex}" oninput="calculateEditReturnRowTotal(${currentRowIndex})" required>
             <div class="stock-info-edit" style="display: none;"></div>
             <div class="stock-error-edit" style="display: none;"></div>
         </td>
         <td><input type="number" class="form-control form-control-sm return-free-qty" value="0" step="0.01" min="0"></td>
-        <td><input type="number" class="form-control form-control-sm discount" step="0.01" data-row-index="${currentRowIndex}"></td>
-        <td><input type="number" class="form-control form-control-sm cgst" value="2.5" step="0.01" data-row-index="${currentRowIndex}"></td>
-        <td><input type="number" class="form-control form-control-sm sgst" value="2.5" step="0.01" data-row-index="${currentRowIndex}"></td>
+        <td><input type="number" class="form-control form-control-sm discount" min="0" max="100" step="0.01" data-row-index="${currentRowIndex}" oninput="calculateEditReturnRowTotal(${currentRowIndex})"></td>
+        <td><input type="number" class="form-control form-control-sm cgst" value="2.5" min="0" step="0.01" data-row-index="${currentRowIndex}" oninput="calculateEditReturnRowTotal(${currentRowIndex})"></td>
+        <td><input type="number" class="form-control form-control-sm sgst" value="2.5" min="0" step="0.01" data-row-index="${currentRowIndex}" oninput="calculateEditReturnRowTotal(${currentRowIndex})"></td>
         <td>
             <select class="form-control form-control-sm reason">
                 <option value="">Select Reason</option>
@@ -1792,11 +2034,14 @@ window.addEventListener('beforeunload', function(e) {
 // Global keyboard shortcuts - using capture phase to intercept before base.html
 window.addEventListener('keydown', function(e) {
     // Ctrl+E for edit (works anywhere on page)
-    if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) {
+    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key.toLowerCase() === 'e') {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        openEditSalesReturnModal();
+        const editModal = document.getElementById('editSalesReturnModal');
+        if (editModal && editModal.style.display !== 'flex') {
+            openEditSalesReturnModal();
+        }
         return false;
     }
     

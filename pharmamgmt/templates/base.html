@@ -653,7 +653,7 @@
             
             if (e.key === 'Escape') {
                 // Check if we're in a modal or special context first
-                const activeModals = document.querySelectorAll('.modal:not([style*="display: none"]), .modal-overlay:not([style*="display: none"]), .quick-search-overlay, .batch-modal-overlay');
+                const activeModals = document.querySelectorAll('.modal:not([hidden]):not([style*="display: none"]), .modal-overlay:not([style*="display: none"]), .quick-search-overlay, .batch-modal-overlay');
                 
                 if (activeModals.length > 0) {
                     // Let existing modal handlers deal with ESC

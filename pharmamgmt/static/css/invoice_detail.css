@@ -210,7 +210,7 @@ body.modal-open { overflow: hidden; }
 
 .invoice-detail-summary-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     border: 1px solid var(--iv-line);
     border-radius: var(--iv-radius);
     overflow: hidden;
@@ -650,6 +650,183 @@ body.modal-open { overflow: hidden; }
 .total-row--grand .total-row-value { color: var(--iv-ok-dk); }
 .total-sub { color: var(--iv-muted); font-size: .8em; font-weight: 500; }
 
+.edit-settlement-panel {
+    display: grid;
+    gap: .65rem;
+    margin-top: 1rem;
+    padding: .85rem;
+    border: 1px solid var(--iv-line);
+    border-radius: var(--iv-radius);
+    background: #f8fbfc;
+    text-align: left;
+}
+.edit-settlement-title {
+    margin: 0;
+    color: var(--iv-ink);
+    font-size: .92rem;
+    font-weight: 700;
+}
+.edit-settlement-note {
+    margin: -.35rem 0 0;
+    color: var(--iv-muted);
+    font-size: .72rem;
+}
+.edit-settlement-ledger-note {
+    margin: 0;
+    padding-top: .5rem;
+    border-top: 1px solid var(--iv-line);
+    line-height: 1.45;
+}
+.edit-settlement-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+}
+.edit-settlement-card {
+    display: grid;
+    align-content: start;
+    gap: .5rem;
+    min-width: 0;
+    padding: .65rem;
+    border: 1px solid var(--iv-line);
+    border-radius: var(--iv-radius-sm);
+    background: var(--iv-surface);
+}
+.edit-settlement-card--credit { border-top: 3px solid var(--iv-warn); }
+.edit-settlement-card--advance { border-top: 3px solid var(--iv-info); }
+.edit-settlement-check {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    margin: 0;
+    color: var(--iv-ink);
+    font-size: .78rem;
+    font-weight: 700;
+}
+.edit-settlement-check input { flex: 0 0 auto; margin: 0; accent-color: var(--iv-primary); }
+.edit-settlement-values {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .4rem;
+}
+.edit-settlement-values span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .25rem;
+    min-width: 0;
+    padding: .35rem .45rem;
+    border-radius: 5px;
+    background: #f6f9fa;
+    color: var(--iv-muted);
+    font-size: .68rem;
+}
+.edit-settlement-values strong {
+    flex: 0 0 auto;
+    color: var(--iv-ink);
+    font-size: .69rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.edit-settlement-hint {
+    min-height: 1em;
+    color: var(--iv-muted);
+    font-size: .68rem;
+}
+.edit-settlement-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+    padding: .6rem;
+    border-radius: var(--iv-radius-sm);
+    background: var(--iv-tint);
+}
+.edit-settlement-summary > div {
+    display: flex;
+    justify-content: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    color: var(--iv-text);
+    font-size: .72rem;
+}
+.edit-settlement-summary strong {
+    color: var(--iv-ink);
+    font-size: .82rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.edit-settlement-summary > div:last-of-type {
+    display: grid;
+    align-content: start;
+    gap: .45rem;
+}
+.edit-initial-payment-control {
+    display: grid;
+    grid-template-columns: auto auto minmax(88px, 120px);
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+}
+.edit-payment-mode-buttons {
+    display: inline-flex;
+    gap: 2px;
+    width: fit-content;
+    padding: 2px;
+    border: 1px solid var(--iv-line);
+    border-radius: 6px;
+    background: #fff;
+}
+.edit-payment-mode-btn {
+    padding: 5px 9px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--iv-text);
+    font-family: inherit;
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.edit-payment-mode-btn:hover { color: var(--iv-primary); }
+.edit-payment-mode-btn.is-selected {
+    background: var(--iv-primary);
+    color: #fff;
+}
+.edit-initial-payment-control > label {
+    margin: 0;
+    color: var(--iv-muted);
+    font-size: .68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+#editInitialCashSummary {
+    width: 100%;
+    min-width: 0;
+    padding: 5px 7px;
+    border: 1px solid var(--iv-line);
+    border-radius: 5px;
+    background: #fff !important;
+    color: var(--iv-ink) !important;
+    font: 600 .8rem/1.2 "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.edit-initial-payment-control > small {
+    grid-column: 1 / -1;
+    color: var(--iv-muted);
+    font-size: .67rem;
+    line-height: 1.3;
+}
+.edit-settlement-warning {
+    grid-column: 1 / -1;
+    color: var(--iv-danger);
+    font-size: .72rem;
+    font-weight: 700;
+}
+
 .modal-footer {
     display: flex;
     justify-content: flex-end;
@@ -910,6 +1087,10 @@ body.modal-open { overflow: hidden; }
     .invoice-detail-summary-grid { grid-template-columns: 1fr; }
     .invoice-detail-summary-item + .invoice-detail-summary-item { border-left: 0; border-top: 1px solid var(--iv-line); }
     .payment-form-row { grid-template-columns: 1fr; }
+    .edit-settlement-grid,
+    .edit-settlement-summary { grid-template-columns: 1fr; }
+    .edit-initial-payment-control { grid-template-columns: minmax(0, 1fr) auto; }
+    .edit-payment-mode-buttons { grid-column: 1 / -1; }
     .delete-confirm-buttons, .payment-dialog-footer, .modal-footer { flex-direction: column; }
     .delete-confirm-buttons > *, .payment-dialog-footer > *, .modal-footer > * { width: 100%; }
     .shortcut-bar { display: none; }

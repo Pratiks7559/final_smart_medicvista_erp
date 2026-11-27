@@ -1,6 +1,5 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
 from django.http import HttpResponse
 from django.template.loader import get_template
 from django.core.paginator import Paginator
@@ -12,7 +11,7 @@ from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.units import inch
-from .models import SalesInvoiceMaster, SalesMaster, Pharmacy_Details
+from .models import SalesInvoiceMaster, Pharmacy_Details
 from core.year_filter_utils import apply_year_filter
 
 @login_required
@@ -44,7 +43,7 @@ def sales2_report(request):
     
     for invoice in invoices:
         invoice_total = invoice.sales_invoice_total
-        balance = invoice_total - invoice.sales_invoice_paid
+        balance = invoice.balance_due
         invoice_data.append({
             'invoice_no': invoice.sales_invoice_no,
             'date': invoice.sales_invoice_date,
@@ -102,13 +101,8 @@ def sales2_report_pdf(request):
     total_sales = total_received = total_pending = 0
     
     for invoice in invoices:
-        invoice_total = SalesMaster.objects.filter(
-            sales_invoice_no=invoice.sales_invoice_no
-        ).aggregate(Sum('sale_total_amount'))['sale_total_amount__sum'] or 0
-        invoice_total = invoice_total + float(invoice.sales_transport_charges or 0) - float(invoice.whole_discount_amount or 0)
-        invoice_total = round(invoice_total)
-        
-        balance = invoice_total - invoice.sales_invoice_paid
+        invoice_total = invoice.sales_invoice_total
+        balance = invoice.balance_due
         invoice_data.append({
             'invoice_no': invoice.sales_invoice_no,
             'date': invoice.sales_invoice_date.strftime('%d-%m-%Y'),
@@ -224,13 +218,8 @@ def sales2_report_excel(request):
     total_sales = total_received = total_pending = 0
     
     for invoice in invoices:
-        invoice_total = SalesMaster.objects.filter(
-            sales_invoice_no=invoice.sales_invoice_no
-        ).aggregate(Sum('sale_total_amount'))['sale_total_amount__sum'] or 0
-        invoice_total = invoice_total + float(invoice.sales_transport_charges or 0) - float(invoice.whole_discount_amount or 0)
-        invoice_total = round(invoice_total)
-        
-        balance = invoice_total - invoice.sales_invoice_paid
+        invoice_total = invoice.sales_invoice_total
+        balance = invoice.balance_due
         data.append({
             'Invoice No': invoice.sales_invoice_no,
             'Date': invoice.sales_invoice_date.strftime('%d-%m-%Y'),

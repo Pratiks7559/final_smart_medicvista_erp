@@ -265,8 +265,8 @@
                     <td>{{ item.returnproduct_expiry|date:"m/Y" }}</td>
                     <td>{{ item.returnproduct_quantity|floatformat:2 }}</td>
                     <td class="text-right">₹{{ item.returnproduct_purchase_rate|floatformat:2 }}</td>
-                    <td>{{ item.returnproduct_cgst|default:2.5|floatformat:2 }}</td>
-                    <td>{{ item.returnproduct_sgst|default:2.5|floatformat:2 }}</td>
+                    <td>{{ item.returnproduct_cgst|default_if_none:2.5|floatformat:2 }}</td>
+                    <td>{{ item.returnproduct_sgst|default_if_none:2.5|floatformat:2 }}</td>
                     <td class="text-right">₹{{ item.returntotal_amount|floatformat:2 }}</td>
                 </tr>
                 {% empty %}

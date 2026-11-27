@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Data Visualization | MedicVista{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/data_visualization.css' %}">
+{% endblock %}
+
+{% block content %}
+<main class="visualization-page" id="visualizationPage"
+      data-api-url="{% url 'data_visualization_api' %}">
+    <header class="visualization-hero">
+        <div class="visualization-hero-copy">
+            <span class="visualization-eyebrow"><i class="fas fa-chart-line"></i> BUSINESS INTELLIGENCE</span>
+            <h1>Data Visualization</h1>
+            <p>Turn pharmacy operations into clear, comparable insights. Explore purchasing, sales, settlements, stock and expiry in one place.</p>
+            <div class="visualization-hero-tags">
+                <span><i class="fas fa-layer-group"></i> Multi-source</span>
+                <span><i class="fas fa-calendar-days"></i> Date-aware</span>
+                <span><i class="fas fa-file-arrow-down"></i> Export-ready</span>
+            </div>
+        </div>
+        <div class="visualization-hero-art" aria-hidden="true">
+            <div class="hero-orbit hero-orbit-one"></div>
+            <div class="hero-orbit hero-orbit-two"></div>
+            <div class="hero-chart-mark"><i class="fas fa-chart-pie"></i></div>
+        </div>
+    </header>
+
+    <section class="visualization-filter-card" aria-label="Visualization filters">
+        <div class="visualization-filter-heading">
+            <div>
+                <span class="section-kicker">CUSTOM EXPLORER</span>
+                <h2>Build your dashboard</h2>
+                <p>Start from a ready-made view or choose exactly what you want to compare.</p>
+            </div>
+            <span class="filter-hint"><i class="fas fa-circle-info"></i> Stock and balance datasets show today's snapshot.</span>
+        </div>
+
+        <div class="visualization-smart-views" aria-label="Quick dashboard views">
+            <span class="smart-view-label">QUICK VIEWS</span>
+            <button type="button" class="smart-view-chip" data-smart-view="sales" aria-pressed="false">
+                <i class="fas fa-arrow-trend-up"></i> Sales performance
+            </button>
+            <button type="button" class="smart-view-chip" data-smart-view="supplier" aria-pressed="false">
+                <i class="fas fa-truck-fast"></i> Supplier activity
+            </button>
+            <button type="button" class="smart-view-chip" data-smart-view="inventory" aria-pressed="false">
+                <i class="fas fa-capsules"></i> Stock & expiry
+            </button>
+            <button type="button" class="smart-view-chip" data-smart-view="products" aria-pressed="false">
+                <i class="fas fa-pills"></i> Product performance
+            </button>
+            <button type="button" class="smart-view-chip" data-smart-view="cashflow" aria-pressed="false">
+                <i class="fas fa-money-bill-transfer"></i> Payments & advances
+            </button>
+        </div>
+
+        <div class="visualization-filter-grid">
+            <div class="visualization-field">
+                <label for="chartTypeTrigger">Chart styles</label>
+                <div class="visualization-multiselect" data-picker="charts">
+                    <button class="visualization-picker-trigger" id="chartTypeTrigger" type="button"
+                            aria-expanded="false" aria-controls="chartTypeOptions">
+                        <span class="picker-trigger-text">Choose chart styles</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="visualization-picker-panel" id="chartTypeOptions" hidden></div>
+                </div>
+            </div>
+
+            <div class="visualization-field">
+                <label for="datasetTrigger">Business data</label>
+                <div class="visualization-multiselect" data-picker="datasets">
+                    <button class="visualization-picker-trigger" id="datasetTrigger" type="button"
+                            aria-expanded="false" aria-controls="datasetOptions">
+                        <span class="picker-trigger-text">Choose data sources</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="visualization-picker-panel visualization-dataset-panel" id="datasetOptions" hidden></div>
+                </div>
+            </div>
+
+            <div class="visualization-field date-field">
+                <label for="visualizationFromDate">From</label>
+                <input id="visualizationFromDate" type="date" value="{{ from_date }}">
+            </div>
+            <div class="visualization-field date-field">
+                <label for="visualizationToDate">To</label>
+                <input id="visualizationToDate" type="date" value="{{ to_date }}">
+            </div>
+            <button class="visualization-generate-button" id="generateVisualization" type="button" disabled>
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                <span>Generate</span>
+            </button>
+            <div class="visualization-field product-filter-field" id="productFilterField"
+                 data-products-url="{% url 'data_visualization_products_api' %}" hidden>
+                <label for="productFilterTrigger">Products <span>(optional; filters product-based sources only)</span></label>
+                <div class="visualization-multiselect" data-picker="products">
+                    <button class="visualization-picker-trigger" id="productFilterTrigger" type="button"
+                            aria-expanded="false" aria-controls="productFilterOptions">
+                        <span class="picker-trigger-text">Search and choose products</span>
+                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                    </button>
+                    <div class="visualization-picker-panel" id="productFilterOptions" hidden></div>
+                </div>
+            </div>
+        </div>
+        <div class="visualization-date-presets" aria-label="Quick date ranges">
+            <span>DATE RANGE</span>
+            <button type="button" data-date-range="30" aria-pressed="false">Last 30 days</button>
+            <button type="button" data-date-range="90" aria-pressed="false">Last 90 days</button>
+            <button type="button" data-date-range="365" aria-pressed="false">Last 365 days</button>
+            <button type="button" data-date-range="month" aria-pressed="false">This month</button>
+            <button type="button" data-date-range="fy" aria-pressed="false">This financial year</button>
+            <button type="button" data-date-range="previous-fy" aria-pressed="false">Previous financial year</button>
+        </div>
+        <div class="visualization-selection-summary" id="selectionSummary" aria-live="polite"></div>
+    </section>
+
+    <section class="visualization-empty-state" id="visualizationEmptyState" aria-live="polite">
+        <div class="visualization-empty-icon"><i class="fas fa-chart-simple" aria-hidden="true"></i></div>
+        <div>
+            <span class="section-kicker">YOUR WORKSPACE</span>
+            <h2>Choose what you want to explore</h2>
+            <p>Select at least one chart style and one business data source, then generate your dashboard. Nothing is selected automatically.</p>
+        </div>
+        <span class="empty-state-hint"><i class="fas fa-arrow-up"></i> Start with the controls above</span>
+    </section>
+
+    <div class="visualization-status" id="visualizationStatus" role="status" aria-live="polite" hidden>
+        <span class="status-spinner" aria-hidden="true"></span>
+        <span class="status-message"></span>
+    </div>
+
+    <section class="visualization-results" id="visualizationResults" hidden>
+        <div class="visualization-results-toolbar">
+            <div>
+                <span class="section-kicker">LIVE REPORT</span>
+                <h2>Business overview</h2>
+                <p id="resultsPeriod"></p>
+            </div>
+            <div class="visualization-toolbar-actions">
+                <button type="button" class="visualization-secondary-button" id="exportCsvButton" disabled>
+                    <i class="fas fa-file-csv"></i> Export CSV
+                </button>
+                <button type="button" class="visualization-secondary-button" id="resetViewButton">
+                    <i class="fas fa-rotate-left"></i> Reset view
+                </button>
+            </div>
+        </div>
+
+        <div class="visualization-overview" id="visualizationOverview"></div>
+
+        <section class="summary-section">
+            <div class="visualization-section-heading">
+                <div>
+                    <span class="section-kicker">AT A GLANCE</span>
+                    <h2>Selected data summary</h2>
+                    <p>Each metric stays in its own unit; totals are never mixed across unlike datasets.</p>
+                </div>
+            </div>
+            <div class="visualization-insights-grid" id="visualizationInsights"></div>
+            <div class="visualization-summary-table-wrap">
+                <table class="visualization-summary-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Data source</th>
+                            <th scope="col">Total / balance</th>
+                            <th scope="col">Highest period / category</th>
+                            <th scope="col">Average per month</th>
+                            <th scope="col">Coverage</th>
+                        </tr>
+                    </thead>
+                    <tbody id="visualizationSummaryRows"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="comparison-section" id="comparisonSection" hidden>
+            <div class="visualization-section-heading">
+                <div>
+                    <span class="section-kicker">SIDE-BY-SIDE</span>
+                    <h2>Multi-source comparison</h2>
+                    <p id="comparisonDescription">Compare matching periods or products across compatible data sources.</p>
+                </div>
+                <span class="comparison-badge"><i class="fas fa-scale-balanced"></i> Compatible unit & dimension</span>
+            </div>
+            <div class="chart-style-tabs comparison-tabs" id="comparisonTabs" role="tablist" aria-label="Comparison groups"></div>
+            <div class="comparison-chart" id="comparisonChart"></div>
+        </section>
+
+        <section class="individual-section">
+            <div class="visualization-section-heading visualization-chart-heading">
+                <div>
+                    <span class="section-kicker">YOUR SELECTION</span>
+                    <h2>Selected visualizations</h2>
+                    <p>Switch chart styles; use each chart's toolbar to zoom, inspect or save a PNG.</p>
+                </div>
+            </div>
+            <div class="chart-style-tabs" id="chartStyleTabs" role="tablist" aria-label="Selected chart styles"></div>
+            <div class="visualization-chart-grid" id="visualizationChartGrid"></div>
+        </section>
+
+        <details class="visualization-guide">
+            <summary><i class="fas fa-lightbulb"></i> Reading this dashboard: tips and definitions</summary>
+            <div class="visualization-guide-grid">
+                <article>
+                    <h3>Compare fairly</h3>
+                    <p>Comparison groups align matching monthly periods or product names, and never mix units. Inventory and balances are current snapshots, not date-range transactions.</p>
+                </article>
+                <article>
+                    <h3>Choose a useful chart</h3>
+                    <p>Use line or area for trends, bar for supplier/product rankings, pie or treemap for category share, and histogram/box/violin for value distribution.</p>
+                </article>
+                <article>
+                    <h3>Export and inspect</h3>
+                    <p>Export the selected values to CSV for spreadsheets. Chart toolbars also support zoom, hover details and image download.</p>
+                </article>
+            </div>
+        </details>
+    </section>
+</main>
+{{ dataset_options|json_script:"visualization-datasets" }}
+{{ chart_options|json_script:"visualization-chart-options" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="{% static 'js/data_visualization.js' %}" defer></script>
+{% endblock %}

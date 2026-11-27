@@ -1994,12 +1994,182 @@ body > div[style*="position: fixed"][style*="bottom: 0"] span[style*="background
     background-clip: padding-box;
 }
 
+/* Supplier credit and advance adjustments */
+.ci-adjustment-card {
+    display: grid;
+    gap: 11px;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--pp-line);
+    border-left: 3px solid var(--pp-amber);
+    border-radius: var(--pp-r-md);
+    background: #fffaf1;
+    text-align: left;
+}
+
+.ci-adjustment-row--advance .ci-adjustment-card {
+    border-left-color: var(--pp-blue);
+    background: #f3f8ff;
+}
+
+.ci-adjustment-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px 14px;
+    min-width: 0;
+}
+
+.ci-adjustment-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    color: var(--pp-ink);
+    font: 700 .9rem/1.35 "DM Sans", sans-serif;
+    cursor: pointer;
+}
+
+.ci-adjustment-check input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--pp-blue);
+}
+
+.ci-adjustment-available {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: 1px solid var(--pp-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--pp-ink-2);
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.ci-adjustment-available strong {
+    color: var(--pp-ink);
+    font-family: "JetBrains Mono", monospace;
+    font-size: .8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ci-adjustment-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    text-align: left;
+}
+
+.ci-adjustment-metrics > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid rgba(197, 208, 217, .65);
+    border-radius: var(--pp-r-sm);
+    background: rgba(255, 255, 255, .8);
+}
+
+.ci-adjustment-metrics > div > span {
+    color: var(--pp-ink-3);
+    font-size: .72rem;
+    line-height: 1.25;
+}
+
+.ci-adjustment-metrics > div > strong {
+    overflow-wrap: anywhere;
+    color: var(--pp-ink);
+    font: 600 .82rem/1.35 "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+.ci-adjustment-hint {
+    min-height: 1em;
+    color: var(--pp-ink-2);
+    font-size: .74rem;
+    line-height: 1.3;
+    text-align: left;
+}
+
+@media (max-width: 480px) {
+    .ci-adjustment-card { padding: 9px; }
+    .ci-adjustment-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.ci-total-section {
+    display: block;
+    margin-top: 12px;
+}
+
+.ci-total-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+}
+
+.ci-total-right {
+    width: 100%;
+    min-width: 0;
+}
+
+.ci-total-right .ci-grand-total-display {
+    margin-left: auto;
+}
+
+.ci-adjustment-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+}
+
+.ci-adjustment-layout > .ci-adjustment-row {
+    width: 100%;
+    min-width: 0;
+}
+
+.ci-total-right .ci-payment-summary-table {
+    width: 100%;
+    margin-top: 8px;
+    border-collapse: collapse;
+    font-family: "DM Sans", sans-serif;
+}
+
+.ci-total-right .ci-payment-summary-table td {
+    padding: 8px 10px !important;
+    border-top: 1px solid var(--pp-line-3);
+    text-align: left !important;
+    white-space: normal !important;
+}
+
+@media (max-width: 640px) {
+    .ci-adjustment-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* ==========================================================================
    COMPACT OVERRIDES for inline-styled totals card
    ========================================================================== */
 .ci-grand-total-display table tr td[style*="font-size:1rem"],
 .ci-grand-total-display table tr td[style*="font-size: 1rem"] {
     font-size: .9rem !important;
+}
+
+.ci-ledger-impact-note {
+    display: block;
+    margin-top: 8px;
+    color: var(--pp-ink-2);
+    font-size: .76rem;
+    line-height: 1.4;
 }
 
 /* Trim right padding on long td labels */

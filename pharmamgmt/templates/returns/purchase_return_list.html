@@ -27,39 +27,31 @@
         <div class="search-card">
             <div class="search-body">
                 <form method="get" class="search-form">
-                    <div class="search-filters-row" style="display: flex; gap: 25px; align-items: center; flex-wrap: wrap; padding: 15px 0; background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); border-radius: 8px; margin: -10px; padding: 20px;">
-                        <div class="search-input-group" style="flex: 0 0 auto; margin-right: 15px;">
-                            <input type="text" name="search" class="form-control search-input-compact" 
-                                   placeholder="🔍 Search returns..." 
-                                   value="{{ search_query }}"
-                                   style="width: 280px; height: 42px; font-size: 15px; padding: 10px 15px; border: 2px solid #e3f2fd; border-radius: 8px; box-sizing: border-box; background: white; transition: all 0.3s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" 
-                                   onfocus="this.style.borderColor='#2196f3'; this.style.boxShadow='0 0 0 3px rgba(33,150,243,0.1)';" 
-                                   onblur="this.style.borderColor='#e3f2fd'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.1)';">
+                    <div class="search-filters-row">
+                        <div class="search-input-group filter-field grow">
+                            <input type="text" name="search" class="form-control search-input-compact"
+                                   placeholder="🔍 Search returns..."
+                                   value="{{ search_query }}">
                         </div>
-                        <div class="date-filter-group" style="display: flex; gap: 15px; align-items: center; flex: 0 0 auto; background: white; padding: 10px 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-right: 15px;">
-                            <label class="date-label" style="font-size: 14px; font-weight: 600; color: #495057; margin: 0; white-space: nowrap;">📅 From:</label>
-                            <input type="date" name="start_date" class="form-control date-input-compact" 
-                                   value="{{ start_date|default:'' }}"
-                                   style="width: 150px; height: 38px; font-size: 13px; padding: 8px 10px; border: 1px solid #dee2e6; border-radius: 6px; box-sizing: border-box; transition: border-color 0.3s ease;" 
-                                   onfocus="this.style.borderColor='#2196f3';" onblur="this.style.borderColor='#dee2e6';">
-                            <label class="date-label" style="font-size: 14px; font-weight: 600; color: #495057; margin: 0; white-space: nowrap;">To:</label>
-                            <input type="date" name="end_date" class="form-control date-input-compact" 
-                                   value="{{ end_date|default:'' }}"
-                                   style="width: 150px; height: 38px; font-size: 13px; padding: 8px 10px; border: 1px solid #dee2e6; border-radius: 6px; box-sizing: border-box; transition: border-color 0.3s ease;" 
-                                   onfocus="this.style.borderColor='#2196f3';" onblur="this.style.borderColor='#dee2e6';">
+
+                        <div class="date-filter-group filter-field">
+                            <label class="date-label">📅 From</label>
+                            <input type="date" name="start_date" class="form-control date-input-compact"
+                                   value="{{ start_date|default:'' }}">
                         </div>
-                        <div class="filter-actions" style="display: flex; gap: 15px; align-items: center; flex: 0 0 auto;">
-                            <button type="submit" class="btn btn-primary btn-compact"
-                                    style="height: 42px; padding: 10px 20px; font-size: 15px; font-weight: 600; line-height: 1.2; box-sizing: border-box; background: linear-gradient(135deg, #007bff 0%, #0056b3 100%); border: none; border-radius: 8px; color: white; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0,123,255,0.3); min-width: 100px;" 
-                                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(0,123,255,0.4)';" 
-                                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(0,123,255,0.3)';">
+
+                        <div class="date-filter-group filter-field">
+                            <label class="date-label">To</label>
+                            <input type="date" name="end_date" class="form-control date-input-compact"
+                                   value="{{ end_date|default:'' }}">
+                        </div>
+
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-primary btn-compact">
                                 🔍 Filter
                             </button>
                             {% if search_query or start_date or end_date %}
-                            <a href="{% url 'purchase_return_list' %}" class="btn btn-outline-secondary btn-compact"
-                               style="height: 42px; padding: 10px 20px; font-size: 15px; font-weight: 600; line-height: 1.2; box-sizing: border-box; background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%); border: none; border-radius: 8px; color: white; text-decoration: none; display: inline-flex; align-items: center; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(108,117,125,0.3); min-width: 100px; justify-content: center;" 
-                               onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(108,117,125,0.4)';" 
-                               onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 8px rgba(108,117,125,0.3)';">
+                            <a href="{% url 'purchase_return_list' %}" class="btn btn-outline-secondary btn-compact">
                                 ✕ Clear
                             </a>
                             {% endif %}
@@ -77,14 +69,14 @@
                 {% if returns %}
                 <div class="table-responsive">
                     <table class="table table-hover returns-table">
-                        <thead class="table-dark">
+                        <thead>
                             <tr>
                                 <th>Return ID</th>
                                 <th>Date</th>
                                 <th>Supplier</th>
                                 <th>Total Amount</th>
-                                <th>Charged Back</th>
-                                <th>Balance</th>
+                                <th>Refund Received</th>
+                                <th>Payment Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -100,10 +92,10 @@
                                 <td>{{ return.returninvoice_date|date:"d-m-Y" }}</td>
                                 <td>{{ return.returnsupplierid.supplier_name }}</td>
                                 <td class="amount-cell">₹{{ return.returninvoice_total|floatformat:2 }}</td>
-                                <td class="amount-cell">₹{{ return.returninvoice_paid|floatformat:2 }}</td>
-                                <td class="amount-cell">
-                                    <span class="{% if return.balance_due > 0 %}text-danger{% else %}text-success{% endif %}">
-                                        ₹{{ return.balance_due|floatformat:2 }}
+                                <td class="amount-cell">₹{{ return.refund_received|floatformat:2 }}</td>
+                                <td>
+                                    <span class="{% if return.payment_status == 'Received' or return.payment_status == 'Adjusted' %}text-success{% elif return.payment_status == 'Pending' %}text-danger{% else %}text-primary{% endif %}">
+                                        {{ return.payment_status }}
                                     </span>
                                 </td>
                                 <td>
@@ -497,8 +489,6 @@ document.getElementById('deleteModal').addEventListener('click', function(e) {
     </div> -->
 </div>
 {% endblock %}
-
-
 
 
 

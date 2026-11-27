@@ -8,7 +8,11 @@ from .challan_views import (
     get_next_challan_number, add_challan_series,
     create_customer_invoice_from_challans, get_customer_challans_api, get_challan_products_api
 )
-from .combined_invoice_view import add_invoice_with_products, get_existing_batches, cleanup_duplicate_batches, get_supplier_challans, get_challan_products
+from .combined_invoice_view import (
+    add_invoice_with_products, get_existing_batches, cleanup_duplicate_batches,
+    get_supplier_challans, get_challan_products, get_supplier_return_credit,
+    get_customer_sales_adjustments,
+)
 from .low_stock_views import low_stock_update, update_low_stock_item, bulk_update_low_stock, get_batch_suggestions
 from .bulk_upload_views import bulk_upload_products, download_product_template
 from core.bulk_upload_view import bulk_upload_invoices
@@ -28,6 +32,11 @@ from .inventory_export_views import (
     export_dateexpiry_inventory_pdf, export_dateexpiry_inventory_excel
 )
 from .financial_views import financial_report, export_financial_pdf, export_financial_excel
+from .data_visualization_views import (
+    data_visualization,
+    data_visualization_api,
+    data_visualization_products_api,
+)
 from .backup_views import backup_list, create_backup, restore_backup, download_backup, delete_backup
 from .return_receipt_views import print_purchase_return_receipt, print_sales_return_receipt
 from .cached_inventory_views import inventory_list_cached
@@ -50,6 +59,16 @@ from .unified_payment_view import (
     get_supplier_pending_invoices as upf_supplier_pending,
     get_customer_pending_invoices as upf_customer_pending,
     advance_ledger_view,
+    supplier_adv, delete_supplier_advance, edit_supplier_advance,
+    delete_supplier_payment, edit_supplier_advance_application,
+    delete_supplier_advance_application, edit_supplier_return_credit,
+    delete_supplier_return_credit, edit_supplier_return_refund,
+    delete_supplier_return_refund,
+    customer_adv, delete_customer_advance,
+    edit_customer_advance, delete_customer_payment,
+    delete_customer_return_credit, edit_customer_return_credit,
+    delete_customer_return_refund, edit_customer_return_refund,
+    edit_customer_advance_application, delete_customer_advance_application,
 )
 from .year_filter_views import set_year_filter
 from .retailer_urls import urlpatterns as retailer_urlpatterns
@@ -248,6 +267,9 @@ urlpatterns = [
     path('reports/financial/', financial_report, name='financial_report'),
     path('reports/financial/pdf/', export_financial_pdf, name='export_financial_pdf'),
     path('reports/financial/excel/', export_financial_excel, name='export_financial_excel'),
+    path('data-visualization/', data_visualization, name='data_visualization'),
+    path('api/data-visualization/products/', data_visualization_products_api, name='data_visualization_products_api'),
+    path('api/data-visualization/', data_visualization_api, name='data_visualization_api'),
 
     
     # Customer Sales Reports
@@ -293,6 +315,8 @@ urlpatterns = [
     path('api/get-batch-rates/', views.get_batch_rates, name='get_batch_rates'),
     path('api/update-purchase-return/', views.update_purchase_return_api, name='update_purchase_return_api'),
     path('api/update-sales-return/', views.update_sales_return_api, name='update_sales_return_api'),
+    path('api/update-purchase-return-settlement/', views.update_purchase_return_settlement_api, name='update_purchase_return_settlement_api'),
+    path('api/update-sales-return-settlement/', views.update_sales_return_settlement_api, name='update_sales_return_settlement_api'),
     path('api/delete-sales-return-item/', views.delete_sales_return_item_api, name='delete_sales_return_item_api'),
     
     # Stock Management APIs
@@ -300,6 +324,8 @@ urlpatterns = [
     path('api/cleanup-duplicate-batches/', cleanup_duplicate_batches, name='cleanup_duplicate_batches'),
     path('api/supplier-challans/', get_supplier_challans, name='get_supplier_challans'),
     path('api/challan-products/', get_challan_products, name='get_challan_products'),
+    path('api/supplier-return-credit/', get_supplier_return_credit, name='get_supplier_return_credit'),
+    path('api/customer-sales-adjustments/', get_customer_sales_adjustments, name='get_customer_sales_adjustments'),
     
     # Low Stock Update
     path('inventory/low-stock-update/', low_stock_update, name='low_stock_update'),
@@ -333,6 +359,26 @@ urlpatterns = [
     path('finance/add/', add_unified_payment, name='add_unified_payment'),
     path('unified-payment/', add_unified_payment, name='unified_payment'),
     path('finance/advance-ledger/', advance_ledger_view, name='advance_ledger'),
+    path('supplieradv/', supplier_adv, name='supplier_adv'),
+    path('supplieradv/<int:advance_id>/delete/', delete_supplier_advance, name='delete_supplier_advance'),
+    path('supplieradv/<int:advance_id>/edit/', edit_supplier_advance, name='edit_supplier_advance'),
+    path('supplieradv/payment/<int:payment_id>/delete/', delete_supplier_payment, name='delete_supplier_payment'),
+    path('supplieradv/application/<int:ledger_id>/edit/', edit_supplier_advance_application, name='edit_supplier_advance_application'),
+    path('supplieradv/application/<int:ledger_id>/delete/', delete_supplier_advance_application, name='delete_supplier_advance_application'),
+    path('supplieradv/return-credit/<int:adjustment_id>/edit/', edit_supplier_return_credit, name='edit_supplier_return_credit'),
+    path('supplieradv/return-credit/<int:adjustment_id>/delete/', delete_supplier_return_credit, name='delete_supplier_return_credit'),
+    path('supplieradv/return-refund/<int:refund_id>/edit/', edit_supplier_return_refund, name='edit_supplier_return_refund'),
+    path('supplieradv/return-refund/<int:refund_id>/delete/', delete_supplier_return_refund, name='delete_supplier_return_refund'),
+    path('customeradv/', customer_adv, name='customer_adv'),
+    path('customeradv/<int:advance_id>/delete/', delete_customer_advance, name='delete_customer_advance'),
+    path('customeradv/<int:advance_id>/edit/', edit_customer_advance, name='edit_customer_advance'),
+    path('customeradv/payment/<int:payment_id>/delete/', delete_customer_payment, name='delete_customer_payment'),
+    path('customeradv/return-credit/<int:adjustment_id>/delete/', delete_customer_return_credit, name='delete_customer_return_credit'),
+    path('customeradv/return-credit/<int:adjustment_id>/edit/', edit_customer_return_credit, name='edit_customer_return_credit'),
+    path('customeradv/return-refund/<int:refund_id>/delete/', delete_customer_return_refund, name='delete_customer_return_refund'),
+    path('customeradv/return-refund/<int:refund_id>/edit/', edit_customer_return_refund, name='edit_customer_return_refund'),
+    path('customeradv/application/<int:ledger_id>/edit/', edit_customer_advance_application, name='edit_customer_advance_application'),
+    path('customeradv/application/<int:ledger_id>/delete/', delete_customer_advance_application, name='delete_customer_advance_application'),
     
     # Balance Check APIs
     path('api/check-invoice-balance/', check_invoice_balance, name='check_invoice_balance'),

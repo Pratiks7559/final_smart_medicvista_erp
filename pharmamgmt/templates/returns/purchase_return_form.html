@@ -6,8 +6,6 @@
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/combined_invoice_form.css' %}">
-<link rel="stylesheet" href="{% static 'css/ci_unique_styles.css' %}">
 <link rel="stylesheet" type="text/css" href="{% static 'css/purchase_return_form.css' %}">
 {% endblock %}
 
@@ -64,6 +62,12 @@
                         </div>
                         <div class="ci-form-column">
                             <div class="ci-field-group">
+                                <label for="return_charges" class="ci-field-label">Charges</label>
+                                <input type="number" name="return_charges" id="return_charges" class="form-control" value="0" step="0.01" min="0" oninput="calculateReturnTotal()">
+                            </div>
+                        </div>
+                        <div class="ci-form-column">
+                            <div class="ci-field-group">
                                 <label for="{{ form.returninvoice_total.id_for_label }}" class="ci-field-label required">Return Total*</label>
                                 {{ form.returninvoice_total }}
 
@@ -97,6 +101,7 @@
                                     <th class="ci-th-purchase-rate">Return Rate</th>
                                     <th class="ci-th-qty">Return Qty</th>
                                     <th class="ci-th-qty">Free Qty</th>
+                                    <th class="ci-th-discount">Discount</th>
                                     <th class="ci-th-gst">CGST %</th>
                                     <th class="ci-th-gst">SGST %</th>
                                     <th class="ci-th-reason">Reason</th>
@@ -111,13 +116,70 @@
                     </div>
                     <div class="ci-total-section">
                         <div class="ci-grand-total-display">
-                            <strong class="ci-total-text">Return Total: ₹<span id="returnTotal" class="ci-total-amount">0.00</span></strong>
+                            <table class="ci-total-summary-table" style="width:100%;max-width:420px;margin-left:auto;border-collapse:collapse;font-size:0.9rem;">
+                                <tr>
+                                    <td style="padding:4px 12px;color:#555;">Item Total:</td>
+                                    <td style="padding:4px 12px;text-align:right;font-weight:600;">₹<span id="returnSubtotal">0.00</span></td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:4px 12px;color:#555;">Discount:</td>
+                                    <td style="padding:4px 12px;text-align:right;font-weight:600;color:#c62828;">− ₹<span id="returnDiscountTotal">0.00</span></td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:4px 12px;color:#555;">Taxable Amount:</td>
+                                    <td style="padding:4px 12px;text-align:right;font-weight:600;">₹<span id="returnTaxableAmount">0.00</span></td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:4px 12px;color:#555;">Total Tax:</td>
+                                    <td style="padding:4px 12px;text-align:right;">
+                                        ₹ <input type="number" name="total_tax" id="returnTotalTaxAmount" class="form-control ci-total-tax-input" min="0" step="0.01" value="0.00" data-user-edited="false" required oninput="this.dataset.userEdited='true'; calculateReturnTotal()">
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" style="padding:4px 12px;color:#c62828;">
+                                        <div class="ci-whole-discount-controls">
+                                            <span>Whole Discount:</span>
+                                            <label for="purchaseReturnWholeDiscFlat"><input type="radio" name="whole_disc_type" id="purchaseReturnWholeDiscFlat" value="flat" onchange="calculateReturnTotal()"> Flat ₹</label>
+                                            <label for="purchaseReturnWholeDiscPercent"><input type="radio" name="whole_disc_type" id="purchaseReturnWholeDiscPercent" value="percentage" checked onchange="calculateReturnTotal()"> %</label>
+                                            <input type="number" id="purchaseReturnWholeDiscountAmount" min="0" step="any" placeholder="0" oninput="calculateReturnTotal()" style="width:110px; display:inline-block; margin-left:6px;">
+                                            <span class="ci-whole-discount-deducted">− ₹<span id="purchaseReturnWholeDiscountDeducted">0.00</span></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="ci-total-row" style="border-top:2px solid #27ae60;background:#f0fdf4;">
+                                    <td style="padding:6px 12px;font-weight:700;font-size:1rem;color:#27ae60;">Return Total:</td>
+                                    <td style="padding:6px 12px;text-align:right;font-weight:700;font-size:1rem;color:#27ae60;">₹<span id="returnTotal" class="ci-total-amount">0.00</span></td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" style="padding:8px 12px;">
+                                        <label style="display:block;margin-bottom:6px;">
+                                            <input type="checkbox" name="amount_received" id="amountReceived">
+                                            Refund received from supplier
+                                        </label>
+                                        <div id="amountReceivedSection" style="display:none;margin:6px 0 8px 22px;">
+                                            <label for="amountReceivedValue" style="display:block;margin-bottom:4px;">Refund amount received</label>
+                                            <input type="number" name="amount_received_value" id="amountReceivedValue" class="form-control" min="0.01" step="0.01" value="0" data-user-edited="false" style="max-width:180px;" disabled>
+                                            <small class="text-muted">Defaults to the return total; edit for a partial refund.</small>
+                                        </div>
+                                        <label style="display:block;margin-bottom:4px;">
+                                            <input type="checkbox" name="create_credit_note" id="createCreditNote" checked>
+                                            Create Debit Note
+                                        </label>
+                                        <div id="creditNoteSplitSummary" style="display:none;margin:6px 0 0 22px;color:#087e83;font-weight:700;">
+                                            Debit Note amount / ledger Debit: ₹<span id="creditNoteAmount">0.00</span>
+                                        </div>
+                                        <small class="text-muted d-block mt-2">Selecting one option will automatically deselect the other. Supplier ledger: purchase return and refund received reduce the payable, so both are Debit entries.</small>
+                                    </td>
+                                </tr>
+                            </table>
                         </div>
                     </div>
                 </div>
 
                 <!-- Hidden field for products data -->
                 <input type="hidden" name="products_data" id="returnProductsData">
+                <input type="hidden" name="whole_discount_amount" id="purchaseReturnWholeDiscountAmountHidden" value="0">
+                <input type="hidden" name="whole_discount_type" id="purchaseReturnWholeDiscountTypeHidden" value="percentage">
 
                 <!-- Submit Button -->
                 <div class="ci-form-actions">
@@ -152,6 +214,66 @@
 
 <script>
 let returnProductRowIndex = 0;
+
+function updateReturnSettlementSplit() {
+    const amountReceived = document.getElementById('amountReceived');
+    const receivedSection = document.getElementById('amountReceivedSection');
+    const receivedValue = document.getElementById('amountReceivedValue');
+    const creditNote = document.getElementById('createCreditNote');
+    const splitSummary = document.getElementById('creditNoteSplitSummary');
+    const creditAmount = document.getElementById('creditNoteAmount');
+    const returnTotalInput = document.querySelector('input[name*="returninvoice_total"]');
+    const returnTotal = parseFloat(returnTotalInput?.value || '0') || 0;
+
+    receivedSection.style.display = amountReceived.checked ? 'block' : 'none';
+    receivedValue.disabled = !amountReceived.checked;
+    if (amountReceived.checked && receivedValue.dataset.userEdited !== 'true') {
+        receivedValue.value = returnTotal.toFixed(2);
+    }
+
+    if (amountReceived.checked) {
+        const received = parseFloat(receivedValue.value || '0') || 0;
+        const remaining = Math.max(0, returnTotal - received);
+        if (creditNote.checked) {
+            splitSummary.style.display = 'block';
+            creditAmount.textContent = remaining.toFixed(2);
+        } else {
+            splitSummary.style.display = 'none';
+        }
+    } else {
+        splitSummary.style.display = creditNote.checked ? 'block' : 'none';
+        creditAmount.textContent = creditNote.checked ? returnTotal.toFixed(2) : '0.00';
+    }
+}
+
+function syncPurchaseReturnSettlement(sourceId) {
+    const amountReceived = document.getElementById('amountReceived');
+    const creditNote = document.getElementById('createCreditNote');
+    const source = document.getElementById(sourceId);
+    if (sourceId === 'amountReceived' && source.checked) {
+        creditNote.checked = false;
+    } else if (sourceId === 'createCreditNote' && source.checked) {
+        amountReceived.checked = false;
+    } else if (!amountReceived.checked && !creditNote.checked) {
+        source.checked = true;
+    }
+    updateReturnSettlementSplit();
+}
+
+document.getElementById('amountReceived').addEventListener('change', function() {
+    if (this.checked) {
+        document.getElementById('amountReceivedValue').dataset.userEdited = 'false';
+    }
+    syncPurchaseReturnSettlement('amountReceived');
+});
+document.getElementById('createCreditNote').addEventListener('change', function() {
+    syncPurchaseReturnSettlement('createCreditNote');
+});
+document.getElementById('amountReceivedValue').addEventListener('input', function() {
+    this.dataset.userEdited = 'true';
+    updateReturnSettlementSplit();
+});
+syncPurchaseReturnSettlement('createCreditNote');
 
 // Global product cache for search
 window.productCache = [];
@@ -208,6 +330,13 @@ function addReturnProductRow() {
             <div class="stock-error" style="display: none; color: #dc3545; font-size: 0.75rem; margin-top: 4px; padding: 2px 4px; background: #f8d7da; border-radius: 3px; border-left: 3px solid #dc3545;"></div>
         </td>
         <td><input type="number" class="return-free-qty" step="0.01" placeholder="0" value="0" min="0"></td>
+        <td>
+            <input type="number" class="discount" step="0.01" placeholder="0" min="0" onchange="calculateReturnRowTotal(${returnProductRowIndex})" value="0">
+            <div class="discount-type-control" style="display:flex;gap:6px;margin-top:4px;align-items:center;font-size:0.72rem;">
+                <span style="color:#475569; font-weight:600;">%</span>
+                <input type="hidden" name="return_discount_type_${returnProductRowIndex}" class="discount-mode" value="percentage">
+            </div>
+        </td>
         <td><input type="number" class="cgst" step="0.01" placeholder="CGST %" value="2.5" min="0" onchange="calculateReturnRowTotal(${returnProductRowIndex})"></td>
         <td><input type="number" class="sgst" step="0.01" placeholder="SGST %" value="2.5" min="0" onchange="calculateReturnRowTotal(${returnProductRowIndex})"></td>
         <td><select class="reason" required>
@@ -390,45 +519,106 @@ function lockReturnFormInputs(lock) {
 function calculateReturnRowTotal(rowIndex) {
     const row = document.getElementById(`returnProductRow_${rowIndex}`);
     if (!row) return;
-    
+
     const rate = parseFloat(row.querySelector('.return-rate').value) || 0;
     const qty = parseFloat(row.querySelector('.return-qty').value) || 0;
+    const discount = parseFloat(row.querySelector('.discount').value) || 0;
+    const discountMode = row.querySelector('.discount-mode:checked')?.value || 'percentage';
     const cgst = parseFloat(row.querySelector('.cgst').value) || 0;
     const sgst = parseFloat(row.querySelector('.sgst').value) || 0;
-    
+
     const subtotal = rate * qty;
-    const gstAmount = subtotal * (cgst + sgst) / 100;
-    const total = subtotal + gstAmount;
-    
+    const discountAmount = discountMode === 'flat' ? discount : (subtotal * discount / 100);
+    const afterDiscount = subtotal - discountAmount;
+    const gstAmount = afterDiscount * (cgst + sgst) / 100;
+    const total = afterDiscount + gstAmount;
+
     row.querySelector('.return-row-total').textContent = total.toFixed(2);
     calculateReturnTotal();
 }
 
 function calculateReturnTotal() {
-    let total = 0;
-    document.querySelectorAll('.return-row-total').forEach(span => {
-        total += parseFloat(span.textContent) || 0;
+    let subtotal = 0;
+    let discountTotal = 0;
+    let taxable = 0;
+    let taxTotal = 0;
+
+    document.querySelectorAll('#returnProductRows tr').forEach(row => {
+        const rate = parseFloat(row.querySelector('.return-rate')?.value) || 0;
+        const qty = parseFloat(row.querySelector('.return-qty')?.value) || 0;
+        const discount = parseFloat(row.querySelector('.discount')?.value) || 0;
+        const discountMode = row.querySelector('.discount-mode:checked')?.value || 'percentage';
+        const cgst = parseFloat(row.querySelector('.cgst')?.value) || 0;
+        const sgst = parseFloat(row.querySelector('.sgst')?.value) || 0;
+
+        const base = rate * qty;
+        const rowDiscount = discountMode === 'flat' ? discount : (base * discount / 100);
+        const afterDiscount = base - rowDiscount;
+        const rowTax = afterDiscount * (cgst + sgst) / 100;
+
+        subtotal += base;
+        discountTotal += rowDiscount;
+        taxable += afterDiscount;
+        taxTotal += rowTax;
     });
-    
-    // Round off: 10.50 → 11, 10.49 → 10
-    const rawTotal = total;
-    const roundedTotal = Math.round(rawTotal);
-    const roundoffAmount = roundedTotal - rawTotal;
-    
-    // Update display with round-off info
+
+    const charges = parseFloat(document.getElementById('return_charges')?.value) || 0;
+    const baseTotal = taxable + taxTotal + charges;
+    const wholeDiscountType = document.querySelector('input[name="whole_disc_type"]:checked')?.value || 'percentage';
+    const wholeDiscountInput = parseFloat(document.getElementById('purchaseReturnWholeDiscountAmount')?.value) || 0;
+    let wholeDiscount = 0;
+    if (wholeDiscountInput > 0) {
+        wholeDiscount = wholeDiscountType === 'flat'
+            ? Math.min(wholeDiscountInput, baseTotal)
+            : Math.min((baseTotal * wholeDiscountInput) / 100, baseTotal);
+    }
+
+    const finalRawTotal = Math.max(0, baseTotal - wholeDiscount);
+    const roundedTotal = Math.round(finalRawTotal);
+    const roundoffAmount = roundedTotal - finalRawTotal;
+
+    const returnTaxInput = document.getElementById('returnTotalTaxAmount');
+    let effectiveTax = taxTotal;
+    if (returnTaxInput) {
+        if (returnTaxInput.dataset.userEdited === 'true' && returnTaxInput.value !== '') {
+            effectiveTax = parseFloat(returnTaxInput.value) || 0;
+        } else {
+            returnTaxInput.value = taxTotal.toFixed(2);
+        }
+        returnTaxInput.dataset.userEdited = returnTaxInput.dataset.userEdited || 'false';
+    }
+
+    const adjustedBaseTotal = taxable + effectiveTax + charges;
+    const adjustedFinalRawTotal = Math.max(0, adjustedBaseTotal - wholeDiscount);
+    const adjustedRoundedTotal = Math.round(adjustedFinalRawTotal);
+    const adjustedRoundoffAmount = adjustedRoundedTotal - adjustedFinalRawTotal;
+
+    document.getElementById('returnSubtotal').textContent = subtotal.toFixed(2);
+    document.getElementById('returnDiscountTotal').textContent = discountTotal.toFixed(2);
+    document.getElementById('returnTaxableAmount').textContent = taxable.toFixed(2);
+    document.getElementById('purchaseReturnWholeDiscountDeducted').textContent = wholeDiscount.toFixed(2);
+    document.getElementById('purchaseReturnWholeDiscountAmountHidden').value = wholeDiscount.toFixed(2);
+    document.getElementById('purchaseReturnWholeDiscountTypeHidden').value = wholeDiscountType;
+
     let displayHtml = '';
-    if (Math.abs(roundoffAmount) > 0.001) {
-        const sign = roundoffAmount > 0 ? '+' : '-';
-        displayHtml = `${rawTotal.toFixed(2)} ${sign} ${Math.abs(roundoffAmount).toFixed(2)} (round off) = <strong>${roundedTotal}</strong>`;
+    if (Math.abs(adjustedRoundoffAmount) > 0.001) {
+        const sign = adjustedRoundoffAmount > 0 ? '+' : '-';
+        displayHtml = `<span class="ci-roundoff-calculation">${adjustedBaseTotal.toFixed(2)} ${sign} ${Math.abs(adjustedRoundoffAmount).toFixed(2)} (round off) =</span> <strong>${adjustedRoundedTotal}</strong>`;
     } else {
-        displayHtml = `<strong>${roundedTotal}</strong>`;
+        displayHtml = `<strong>${adjustedRoundedTotal}</strong>`;
     }
     document.getElementById('returnTotal').innerHTML = displayHtml;
-    
-    // Save actual amount (with decimals) in database
+
     const returnTotalInput = document.querySelector('input[name*="returninvoice_total"]');
     if (returnTotalInput) {
-        returnTotalInput.value = rawTotal.toFixed(2);
+        returnTotalInput.value = adjustedFinalRawTotal.toFixed(2);
+    }
+
+    if (returnTaxInput && returnTaxInput.dataset.userEdited !== 'true') {
+        returnTaxInput.value = effectiveTax.toFixed(2);
+    }
+    if (typeof updateReturnSettlementSplit === 'function') {
+        updateReturnSettlementSplit();
     }
 }
 function setCurrentReturnDate() {
@@ -520,6 +710,7 @@ function collectReturnProductsData() {
             const returnRate = row.querySelector('.return-rate')?.value?.trim() || '0';
             const returnQty = row.querySelector('.return-qty')?.value?.trim() || '0';
             const returnFreeQty = row.querySelector('.return-free-qty')?.value?.trim() || '0';
+            const discount = row.querySelector('.discount')?.value?.trim() || '0';
             const cgst = row.querySelector('.cgst')?.value?.trim() || '0';
             const sgst = row.querySelector('.sgst')?.value?.trim() || '0';
             const reason = row.querySelector('.reason')?.value?.trim() || '';
@@ -532,6 +723,7 @@ function collectReturnProductsData() {
                 return_rate: returnRate,
                 return_quantity: returnQty,
                 return_free_qty: returnFreeQty,
+                discount: discount,
                 cgst: cgst,
                 sgst: sgst,
                 reason: reason
@@ -560,6 +752,21 @@ function validateReturnForm() {
     const returnTotal = document.querySelector('input[name*="returninvoice_total"]')?.value?.trim();
     if (!returnTotal || parseFloat(returnTotal) <= 0) {
         errors.push('Return total must be greater than 0');
+    }
+    const amountReceived = document.getElementById('amountReceived')?.checked;
+    const creditNote = document.getElementById('createCreditNote')?.checked;
+    const receivedValue = parseFloat(document.getElementById('amountReceivedValue')?.value || '0') || 0;
+    const totalValue = parseFloat(returnTotal || '0') || 0;
+    if (amountReceived) {
+        if (receivedValue <= 0) {
+            errors.push('Enter the amount received from the supplier');
+        }
+        if (receivedValue > totalValue + 0.005) {
+            errors.push('Amount received cannot exceed the return total');
+        }
+        if (creditNote && receivedValue >= totalValue - 0.005) {
+            errors.push('When a Debit Note is selected, the received amount must leave a remaining debit balance');
+        }
     }
     
     return errors;
@@ -591,7 +798,11 @@ document.addEventListener('keydown', function(e) {
         }
         const form = document.getElementById('purchaseReturnForm');
         if (form) {
-            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            }
         }
     }
     
@@ -1126,8 +1337,17 @@ document.addEventListener('DOMContentLoaded', function() {
     
     const form = document.getElementById('purchaseReturnForm');
     if (form) {
+        let purchaseReturnSubmitting = false;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+            if (purchaseReturnSubmitting) return false;
+
+            syncPurchaseReturnSettlement(
+                document.getElementById('amountReceived').checked
+                    ? 'amountReceived'
+                    : 'createCreditNote'
+            );
+            calculateReturnTotal();
             
             // Check for stock validation errors first
             const stockErrors = document.querySelectorAll('input[data-stock-error="true"]');
@@ -1297,8 +1517,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 submitBtn.disabled = true;
                 submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
             }
-            
-            form.submit();
+
+            purchaseReturnSubmitting = true;
+            HTMLFormElement.prototype.submit.call(form);
         });
     }
 });
@@ -1678,6 +1899,116 @@ document.addEventListener('DOMContentLoaded', function() {
 .ci-total-section {
     margin-top: 10px;
     margin-bottom: 15px;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.ci-grand-total-display {
+    width: min(100%, 430px);
+}
+
+.ci-total-summary-table {
+    width: 100%;
+    max-width: 420px;
+    margin-left: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.9rem;
+    background: linear-gradient(180deg, #f8fbff 0%, #edf7ff 100%);
+    border: 1px solid #dfeaf5;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.ci-total-summary-table tr {
+    line-height: 1.35;
+}
+
+.ci-total-summary-table td {
+    padding: 7px 12px;
+    vertical-align: middle;
+    color: #374151;
+    font-size: 0.86rem;
+    white-space: nowrap;
+}
+
+.ci-total-summary-table tr:nth-child(odd) td {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.ci-total-summary-table .ci-total-row td {
+    background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    border-top: 2px solid #22c55e;
+    color: #166534;
+    font-weight: 800;
+}
+
+.ci-total-summary-table .ci-total-row td:first-child {
+    color: #166534;
+}
+
+.ci-total-summary-table .ci-total-row td:last-child {
+    color: #14532d;
+}
+
+.ci-total-summary-table #returnTotal {
+    display: inline-block;
+    min-width: 150px;
+    text-align: right;
+    color: #14532d;
+    font-weight: 800;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.ci-total-summary-table #returnTotal strong {
+    color: #0f766e;
+}
+
+.ci-total-summary-table .ci-total-tax-input {
+    width: 110px;
+    display: inline-block;
+    height: 30px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid #c7d2fe;
+    background: #fff;
+    color: #111827;
+    font-weight: 600;
+    text-align: right;
+}
+
+.ci-total-summary-table .ci-whole-discount-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: #991b1b;
+    font-weight: 600;
+}
+
+.ci-total-summary-table .ci-whole-discount-controls input[type="number"] {
+    width: 110px;
+    height: 30px;
+    padding: 4px 8px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fff;
+    color: #7f1d1d;
+    text-align: right;
+}
+
+.ci-total-summary-table .ci-whole-discount-deducted {
+    color: #b91c1c;
+    font-weight: 700;
+}
+
+.ci-total-summary-table .ci-total-amount {
+    display: inline-block;
+    min-width: 120px;
+    text-align: right;
 }
 
 .ci-form-actions {

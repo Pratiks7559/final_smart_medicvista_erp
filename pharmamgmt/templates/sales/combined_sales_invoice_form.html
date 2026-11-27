@@ -180,12 +180,52 @@
                                                 <td><strong>Invoice Total:</strong></td>
                                                 <td>₹<span id="salesInvoiceTotal" class="total-amount">0.00</span></td>
                                             </tr>
+                                            <tr id="customerSettlementRow" data-url="{% url 'get_customer_sales_adjustments' %}">
+                                                <td colspan="2">
+                                                    <div class="customer-settlement-panel">
+                                                        <div class="customer-settlement-card customer-settlement-card--return">
+                                                            <div class="customer-settlement-head">
+                                                                <label for="applySalesReturnCredit">
+                                                                    <input type="checkbox" name="apply_return_credit" id="applySalesReturnCredit" disabled>
+                                                                    <span>Use return credit</span>
+                                                                </label>
+                                                                <span>Available <strong>₹<span id="availableSalesReturnCredit">0.00</span></strong></span>
+                                                            </div>
+                                                            <div class="customer-settlement-values">
+                                                                <div><span>Apply</span><strong>₹<span id="salesReturnCreditApplied">0.00</span></strong></div>
+                                                                <div><span>Credit left</span><strong>₹<span id="salesReturnCreditRemaining">0.00</span></strong></div>
+                                                                <div><span>Balance</span><strong>₹<span id="salesBalanceAfterReturnCredit">0.00</span></strong></div>
+                                                            </div>
+                                                            <small id="salesReturnCreditHint">Select customer</small>
+                                                        </div>
+                                                        <div class="customer-settlement-card customer-settlement-card--advance">
+                                                            <div class="customer-settlement-head">
+                                                                <label for="applyCustomerAdvance">
+                                                                    <input type="checkbox" name="apply_customer_advance" id="applyCustomerAdvance" disabled>
+                                                                    <span>Use customer advance</span>
+                                                                </label>
+                                                                <span>Available <strong>₹<span id="availableCustomerAdvance">0.00</span></strong></span>
+                                                            </div>
+                                                            <div class="customer-settlement-values">
+                                                                <div><span>Apply</span><strong>₹<span id="customerAdvanceApplied">0.00</span></strong></div>
+                                                                <div><span>Advance left</span><strong>₹<span id="customerAdvanceRemaining">0.00</span></strong></div>
+                                                                <div><span>Balance</span><strong>₹<span id="salesBalanceAfterAdjustments">0.00</span></strong></div>
+                                                            </div>
+                                                            <small id="customerAdvanceHint">Select customer</small>
+                                                        </div>
+                                                    </div>
+                                                    <small class="customer-ledger-impact-note">
+                                                        Customer ledger: Sales is <strong>Debit</strong>; receipt, sales return credit note and customer advance are <strong>Credit</strong>.
+                                                        Refunds paid to the customer are <strong>Debit</strong>. Applying existing credit or advance does not create a duplicate entry.
+                                                    </small>
+                                                </td>
+                                            </tr>
                                             <tr class="totals-row-payment">
                                                 <td><strong>Payment:</strong></td>
                                                 <td>
                                                     <div class="initial-payment-controls">
                                                         <div class="payment-mode-buttons" role="group" aria-label="Payment mode">
-                                                            <button type="button" class="payment-mode-btn is-selected" aria-pressed="true" onclick="selectInitialPaymentMode('credit', this)">Credit</button>
+                                                            <button type="button" class="payment-mode-btn is-selected" aria-pressed="true" onclick="selectInitialPaymentMode('credit', this)">Credit (Pay later)</button>
                                                             <button type="button" class="payment-mode-btn" aria-pressed="false" onclick="selectInitialPaymentMode('cash', this)">Cash</button>
                                                         </div>
                                                         <input type="hidden" name="initial_payment_mode" id="initialPaymentMode" value="credit">
@@ -1339,24 +1379,113 @@ function selectInitialPaymentMode(mode, selectedButton) {
         button.classList.toggle('is-selected', isSelected);
         button.setAttribute('aria-pressed', String(isSelected));
     });
+    const advanceCheckbox = document.getElementById('applyCustomerAdvance');
+    if (mode.toLowerCase() === 'cash' && advanceCheckbox && !advanceCheckbox.checked) {
+        advanceCheckbox.checked = Number(
+            document.getElementById('availableCustomerAdvance')?.textContent || '0'
+        ) > 0;
+    }
     const invoiceTotal = parseFloat(document.getElementById('salesInvoiceTotal')?.textContent || '0') || 0;
     syncInitialPaymentAmount(invoiceTotal);
 }
 
 function syncInitialPaymentAmount(total) {
+    const returnAvailable = Number(
+        document.getElementById('availableSalesReturnCredit')?.textContent || '0'
+    ) || 0;
+    const returnChecked = document.getElementById('applySalesReturnCredit')?.checked;
+    const returnApplied = returnChecked ? Math.min(Math.max(0, total), returnAvailable) : 0;
+    const advanceAvailable = Number(
+        document.getElementById('availableCustomerAdvance')?.textContent || '0'
+    ) || 0;
+    const advanceChecked = document.getElementById('applyCustomerAdvance')?.checked;
+    const advanceApplied = advanceChecked
+        ? Math.min(Math.max(0, total - returnApplied), advanceAvailable)
+        : 0;
+    const balanceAfterReturn = Math.max(0, total - returnApplied);
+    const balanceAfterAdjustments = Math.max(0, balanceAfterReturn - advanceApplied);
+    document.getElementById('salesReturnCreditApplied').textContent = returnApplied.toFixed(2);
+    document.getElementById('salesReturnCreditRemaining').textContent =
+        Math.max(0, returnAvailable - returnApplied).toFixed(2);
+    document.getElementById('salesBalanceAfterReturnCredit').textContent = balanceAfterReturn.toFixed(2);
+    document.getElementById('customerAdvanceApplied').textContent = advanceApplied.toFixed(2);
+    document.getElementById('customerAdvanceRemaining').textContent =
+        Math.max(0, advanceAvailable - advanceApplied).toFixed(2);
+    document.getElementById('salesBalanceAfterAdjustments').textContent = balanceAfterAdjustments.toFixed(2);
+
     const paymentAmountInput = document.getElementById('initialPaymentAmount');
     const paymentMode = document.getElementById('initialPaymentMode')?.value?.toLowerCase();
     if (paymentAmountInput) {
         paymentAmountInput.value = paymentMode === 'cash'
-            ? Math.max(0, total).toFixed(2)
+            ? balanceAfterAdjustments.toFixed(2)
             : '0.00';
         paymentAmountInput.readOnly = true;
     }
     const hint = document.getElementById('initialPaymentHint');
     if (hint) {
         hint.textContent = paymentMode === 'cash'
-            ? 'Cash invoice — full invoice total will be recorded as paid.'
-            : 'Credit invoice — no payment will be recorded.';
+            ? `Cash due after adjustments: ₹${balanceAfterAdjustments.toFixed(2)}.`
+            : balanceAfterAdjustments < total
+                ? `Credit invoice — ₹${(returnApplied + advanceApplied).toFixed(2)} adjusted.`
+                : 'Credit invoice — no payment recorded.';
+    }
+}
+
+let customerSettlementRequest = 0;
+
+async function loadCustomerSalesAdjustments() {
+    const row = document.getElementById('customerSettlementRow');
+    const customerSelect = document.querySelector('[name="customerid"]');
+    const returnCheckbox = document.getElementById('applySalesReturnCredit');
+    const advanceCheckbox = document.getElementById('applyCustomerAdvance');
+    const returnHint = document.getElementById('salesReturnCreditHint');
+    const advanceHint = document.getElementById('customerAdvanceHint');
+    if (!row || !customerSelect || !returnCheckbox || !advanceCheckbox) return;
+
+    const requestId = ++customerSettlementRequest;
+    const selectedCustomer = customerSelect.value;
+    returnCheckbox.checked = false;
+    advanceCheckbox.checked = false;
+    returnCheckbox.disabled = true;
+    advanceCheckbox.disabled = true;
+    document.getElementById('availableSalesReturnCredit').textContent = '0.00';
+    document.getElementById('availableCustomerAdvance').textContent = '0.00';
+    returnHint.textContent = selectedCustomer ? 'Loading credit…' : 'Select customer';
+    advanceHint.textContent = selectedCustomer ? 'Loading advance…' : 'Select customer';
+
+    if (!selectedCustomer) {
+        syncInitialPaymentAmount(Number(document.getElementById('salesInvoiceTotal').textContent) || 0);
+        return;
+    }
+
+    const url = new URL(row.dataset.url, window.location.origin);
+    url.searchParams.set('customer_id', selectedCustomer);
+    try {
+        const response = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await response.json();
+        if (requestId !== customerSettlementRequest || customerSelect.value !== selectedCustomer) return;
+        if (!response.ok) throw new Error(data.error || 'Could not load customer balances.');
+        const returnCredit = Number(data.available_return_credit);
+        const advance = Number(data.available_customer_advance);
+        if (!Number.isFinite(returnCredit) || returnCredit < 0 ||
+            !Number.isFinite(advance) || advance < 0) {
+            throw new Error('Customer balance response was invalid.');
+        }
+        document.getElementById('availableSalesReturnCredit').textContent = returnCredit.toFixed(2);
+        document.getElementById('availableCustomerAdvance').textContent = advance.toFixed(2);
+        returnCheckbox.disabled = returnCredit <= 0;
+        advanceCheckbox.disabled = advance <= 0;
+        returnHint.textContent = returnCredit > 0 ? 'Tick to use credit.' : 'No return credit available.';
+        advanceHint.textContent = advance > 0 ? 'Tick to use advance.' : 'No advance available.';
+        if (document.getElementById('initialPaymentMode').value.toLowerCase() === 'cash' && advance > 0) {
+            advanceCheckbox.checked = true;
+        }
+        syncInitialPaymentAmount(Number(document.getElementById('salesInvoiceTotal').textContent) || 0);
+    } catch (error) {
+        if (requestId !== customerSettlementRequest) return;
+        console.error('Unable to load customer sales adjustments:', error);
+        returnHint.textContent = error.message || 'Unable to load credit.';
+        advanceHint.textContent = error.message || 'Unable to load advance.';
     }
 }
 
@@ -3154,8 +3283,20 @@ document.addEventListener('DOMContentLoaded', function() {
                 const customerId = this.value;
                 if (customerId) fetchCustomerRateInfo(customerId);
                 else hideCustomerRateInfo();
+                loadCustomerSalesAdjustments();
             });
+            loadCustomerSalesAdjustments();
         }
+        ['applySalesReturnCredit', 'applyCustomerAdvance'].forEach(id => {
+            const checkbox = document.getElementById(id);
+            if (checkbox) {
+                checkbox.addEventListener('change', function() {
+                    syncInitialPaymentAmount(
+                        Number(document.getElementById('salesInvoiceTotal').textContent) || 0
+                    );
+                });
+            }
+        });
 
         // Transport charges calculation
         const transportField = document.querySelector('[name="sales_transport_charges"]');

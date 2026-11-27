@@ -217,11 +217,11 @@
                             <td class="sales-customer-type-cell">{{ invoice.customerid.customer_type }}</td>
                             <td class="sales-total-cell">₹ {{ invoice.sales_invoice_total|floatformat:2 }}</td>
                             <td class="sales-paid-cell">₹ {{ invoice.sales_invoice_paid|floatformat:2 }}</td>
-                            <td class="sales-balance-cell">₹ {{ invoice.sales_invoice_total|sub:invoice.sales_invoice_paid|floatformat:2 }}</td>
+                            <td class="sales-balance-cell">₹ {{ invoice.balance_due|floatformat:2 }}</td>
                             <td class="sales-status-cell">
-                                {% if invoice.sales_invoice_paid >= invoice.sales_invoice_total %}
+                                {% if invoice.balance_due <= 0.01 %}
                                 <span class="badge badge-success">Fully Paid</span>
-                                {% elif invoice.sales_invoice_paid > 0 %}
+                                {% elif invoice.settled_amount > 0 %}
                                 <span class="badge badge-warning">Partial</span>
                                 {% else %}
                                 <span class="badge badge-danger">Unpaid</span>
@@ -636,7 +636,6 @@
     }, 300000); // 5 minutes
 </script>
 {% endblock %}
-
 
 
 

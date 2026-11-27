@@ -110,6 +110,8 @@ Smart MedicVista ERP is a comprehensive, web-based pharmacy management system de
 - Stock status indicators (In Stock / Low Stock / Out of Stock / Expired)
 - Low stock alerts with batch suggestions
 - Expiry-date-based reports
+- Batch-wise and expiry-wise movement reports are independent of the selected financial year; optional inclusive From/To dates show net stock movement across purchases, sales, challans, returns, and stock issues.
+- Inventory 2 and its transaction-history page use the same optional inclusive source-document date range, with matching PDF/Excel export filters and period-based running balances.
 - Stock issue management (damage, expiry, theft, loss, samples)
 
 ### 6. Returns Management

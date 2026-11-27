@@ -51,8 +51,12 @@
             <div class="purchase2-stat-value">₹{{ total_purchases|floatformat:2 }}</div>
         </div>
         <div class="purchase2-stat-card purchase2-stat-paid">
-            <div class="purchase2-stat-label">Total Paid</div>
+            <div class="purchase2-stat-label">Paid (incl. advance)</div>
             <div class="purchase2-stat-value">₹{{ total_paid|floatformat:2 }}</div>
+        </div>
+        <div class="purchase2-stat-card purchase2-stat-paid">
+            <div class="purchase2-stat-label">Purchase Debit Note Adjusted</div>
+            <div class="purchase2-stat-value">₹{{ total_adjusted|floatformat:2 }}</div>
         </div>
         <div class="purchase2-stat-card purchase2-stat-pending">
             <div class="purchase2-stat-label">Total Pending</div>
@@ -68,7 +72,8 @@
                     <th class="purchase2-th purchase2-th-left">Date</th>
                     <th class="purchase2-th purchase2-th-left">Supplier</th>
                     <th class="purchase2-th purchase2-th-right">Total</th>
-                    <th class="purchase2-th purchase2-th-right">Paid</th>
+                    <th class="purchase2-th purchase2-th-right">Paid / Advance</th>
+                    <th class="purchase2-th purchase2-th-right">Return Adjusted</th>
                     <th class="purchase2-th purchase2-th-right">Balance</th>
                 </tr>
             </thead>
@@ -80,13 +85,14 @@
                     <td class="purchase2-td">{{ invoice.supplier_name }}</td>
                     <td class="purchase2-td purchase2-td-right">₹{{ invoice.total|floatformat:2 }}</td>
                     <td class="purchase2-td purchase2-td-right">₹{{ invoice.paid|floatformat:2 }}</td>
+                    <td class="purchase2-td purchase2-td-right">₹{{ invoice.adjusted|floatformat:2 }}</td>
                     <td class="purchase2-td purchase2-td-right {% if invoice.balance > 0 %}purchase2-balance-due{% else %}purchase2-balance-paid{% endif %}">
                         ₹{{ invoice.balance|floatformat:2 }}
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="purchase2-empty-row">No purchases found</td>
+                    <td colspan="7" class="purchase2-empty-row">No purchases found</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -95,6 +101,7 @@
                     <td colspan="3" class="purchase2-total-label">TOTAL</td>
                     <td class="purchase2-total-value">₹{{ total_purchases|floatformat:2 }}</td>
                     <td class="purchase2-total-value">₹{{ total_paid|floatformat:2 }}</td>
+                    <td class="purchase2-total-value">₹{{ total_adjusted|floatformat:2 }}</td>
                     <td class="purchase2-total-value">₹{{ total_pending|floatformat:2 }}</td>
                 </tr>
             </tfoot>
@@ -156,7 +163,8 @@
                     <th class="purchase2-print-th purchase2-print-th-left">Date</th>
                     <th class="purchase2-print-th purchase2-print-th-left">Supplier</th>
                     <th class="purchase2-print-th purchase2-print-th-right">Total (₹)</th>
-                    <th class="purchase2-print-th purchase2-print-th-right">Paid (₹)</th>
+                    <th class="purchase2-print-th purchase2-print-th-right">Paid / Advance (₹)</th>
+                    <th class="purchase2-print-th purchase2-print-th-right">Return Adjusted (₹)</th>
                     <th class="purchase2-print-th purchase2-print-th-right">Balance (₹)</th>
                 </tr>
             </thead>
@@ -168,6 +176,7 @@
                     <td class="purchase2-print-td">{{ invoice.supplier_name }}</td>
                     <td class="purchase2-print-td purchase2-print-td-right">{{ invoice.total|floatformat:2 }}</td>
                     <td class="purchase2-print-td purchase2-print-td-right">{{ invoice.paid|floatformat:2 }}</td>
+                    <td class="purchase2-print-td purchase2-print-td-right">{{ invoice.adjusted|floatformat:2 }}</td>
                     <td class="purchase2-print-td purchase2-print-td-right">{{ invoice.balance|floatformat:2 }}</td>
                 </tr>
                 {% endfor %}
@@ -177,6 +186,7 @@
                     <td colspan="3" class="purchase2-print-total-label">TOTAL:</td>
                     <td class="purchase2-print-total-value">{{ total_purchases|floatformat:2 }}</td>
                     <td class="purchase2-print-total-value">{{ total_paid|floatformat:2 }}</td>
+                    <td class="purchase2-print-total-value">{{ total_adjusted|floatformat:2 }}</td>
                     <td class="purchase2-print-total-value">{{ total_pending|floatformat:2 }}</td>
                 </tr>
             </tfoot>

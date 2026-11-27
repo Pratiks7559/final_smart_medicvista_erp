@@ -86,8 +86,8 @@
             <div class="payment-status-body">
                 <div class="payment-progress-wrapper">
                     {% if invoice.sales_invoice_total > 0 %}
-                    <div class="payment-progress-bar" role="progressbar" style="width: {{ invoice.sales_invoice_paid|divide:invoice.sales_invoice_total|multiply:100 }}%;" aria-valuenow="{{ invoice.sales_invoice_paid|divide:invoice.sales_invoice_total|multiply:100 }}" aria-valuemin="0" aria-valuemax="100">
-                        <span class="payment-progress-text">{{ invoice.sales_invoice_paid|divide:invoice.sales_invoice_total|multiply:100|floatformat:1 }}%</span>
+                    <div class="payment-progress-bar" role="progressbar" style="width: {{ invoice.settled_amount|divide:invoice.sales_invoice_total|multiply:100 }}%;" aria-valuenow="{{ invoice.settled_amount|divide:invoice.sales_invoice_total|multiply:100 }}" aria-valuemin="0" aria-valuemax="100">
+                        <span class="payment-progress-text">{{ invoice.settled_amount|divide:invoice.sales_invoice_total|multiply:100|floatformat:1 }}%</span>
                     </div>
                     {% else %}
                     <div class="payment-progress-bar" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
@@ -100,6 +100,10 @@
                     <div class="total-paid-display">
                         <h6 class="total-paid-label">Total Paid</h6>
                         <h5 class="total-paid-value">{{ invoice.sales_invoice_paid|currency }}</h5>
+                    </div>
+                    <div class="total-paid-display">
+                        <h6 class="total-paid-label">Sales Return Credit Applied</h6>
+                        <h5 class="total-paid-value">{{ invoice.return_credit_adjusted|currency }}</h5>
                     </div>
                     <div class="balance-due-display">
                         <h6 class="balance-due-label">{% if invoice.balance_due < 0 %}Advance Paid{% else %}Balance Due{% endif %}</h6>
@@ -118,7 +122,7 @@
         <div class="payment-history-card">
             <div class="payment-history-header">
                 <h5 class="payment-history-title">Payment History</h5>
-                {% if invoice.sales_invoice_total > invoice.sales_invoice_paid %}
+                {% if invoice.balance_due > 0 %}
                 <button type="button" onclick="openAddSalesPaymentDialog()" class="add-payment-btn">
                     <i class="fas fa-plus"></i>
                 </button>
@@ -398,13 +402,6 @@
                             <label class="form-label">Transport Charges</label>
                             <input type="number" class="form-control" name="sales_transport_charges" id="edit_transport_charges" value="{{ invoice.sales_transport_charges|default:0 }}" step="0.01" min="0">
                         </div>
-                        <div class="col-md-3">
-                            <label for="edit_initial_payment_mode" class="form-label">Initial Payment Mode</label>
-                            <select class="form-select" id="edit_initial_payment_mode" name="initial_payment_mode" required>
-                                <option value="cash" {% if invoice.sales_invoice_paid > 0 or invoice.payment_status == 'paid' %}selected{% endif %}>Cash</option>
-                                <option value="credit" {% if invoice.sales_invoice_paid <= 0 and invoice.payment_status != 'paid' %}selected{% endif %}>Credit</option>
-                            </select>
-                        </div>
                         <div class="col-md-6">
                             <!-- Whole Discount Section -->
                             <div style="background:linear-gradient(135deg,#fffbeb,#ecfdf5);border:2px solid #d97706;border-radius:10px;padding:12px 16px;">
@@ -427,6 +424,79 @@
                     </div>
                     <input type="hidden" name="whole_discount_amount" id="editWholeDiscAmountHidden" value="{{ invoice.whole_discount_amount|default:0 }}">
                     <input type="hidden" name="whole_discount_type" id="editWholeDiscTypeHidden" value="flat">
+
+                    <section id="salesEditSettlementPanel"
+                             class="sales-edit-settlement"
+                             data-url="{% url 'get_customer_sales_adjustments' %}"
+                             data-existing-paid="{{ invoice.sales_invoice_paid|floatformat:2 }}"
+                             data-existing-initial-cash="{{ edit_initial_cash_amount|floatformat:2 }}"
+                             data-existing-return-credit="{{ invoice.return_credit_adjusted|floatformat:2 }}">
+                        <h6>Customer Adjustments</h6>
+                        <p class="sales-edit-settlement-note">Tick to apply available return credit or customer advance to this invoice.</p>
+                        <div class="sales-edit-settlement-grid">
+                            <div class="sales-edit-settlement-card sales-edit-settlement-card--credit">
+                                <div class="sales-edit-settlement-head">
+                                    <label for="editApplySalesReturnCredit">
+                                    <input type="checkbox" name="apply_return_credit" id="editApplySalesReturnCredit"
+                                           {% if edit_customer_return_credit_available <= 0 %}disabled{% endif %}>
+                                    Use return credit
+                                    </label>
+                                    <span>Available <strong>₹<span id="editAvailableSalesReturnCredit">{{ edit_customer_return_credit_available|floatformat:2 }}</span></strong></span>
+                                </div>
+                                <div class="sales-edit-settlement-values">
+                                    <div><span>Already applied</span><strong>₹<span id="editExistingSalesReturnCredit">{{ invoice.return_credit_adjusted|floatformat:2 }}</span></strong></div>
+                                    <div><span>Apply now</span><strong>₹<span id="editNewSalesReturnCredit">0.00</span></strong></div>
+                                    <div><span>Credit remaining</span><strong>₹<span id="editRemainingSalesReturnCredit">{{ edit_customer_return_credit_available|floatformat:2 }}</span></strong></div>
+                                </div>
+                                <small id="editSalesReturnCreditHint">Load customer credit</small>
+                            </div>
+                            <div class="sales-edit-settlement-card sales-edit-settlement-card--advance">
+                                <div class="sales-edit-settlement-head">
+                                    <label for="editApplyCustomerAdvance">
+                                    <input type="checkbox" name="apply_customer_advance" id="editApplyCustomerAdvance"
+                                           {% if edit_customer_advance_available <= 0 %}disabled{% endif %}>
+                                    Use customer advance
+                                    </label>
+                                    <span>Available <strong>₹<span id="editAvailableCustomerAdvance">{{ edit_customer_advance_available|floatformat:2 }}</span></strong></span>
+                                </div>
+                                <div class="sales-edit-settlement-values">
+                                    <div><span>Already applied</span><strong>₹<span id="editExistingCustomerAdvance">{{ edit_customer_advance_applied|floatformat:2 }}</span></strong></div>
+                                    <div><span>Apply now</span><strong>₹<span id="editNewCustomerAdvance">0.00</span></strong></div>
+                                    <div><span>Advance remaining</span><strong>₹<span id="editRemainingCustomerAdvance">{{ edit_customer_advance_available|floatformat:2 }}</span></strong></div>
+                                </div>
+                                <small id="editCustomerAdvanceHint">Load customer advance</small>
+                            </div>
+                        </div>
+                        <div class="sales-edit-settlement-summary">
+                            <div>
+                                <span>Balance after adjustments</span>
+                                <strong>₹<span id="editSalesBalanceAfterAdjustments">0.00</span></strong>
+                            </div>
+                            <div class="sales-edit-initial-payment-control">
+                                <span id="editSalesPaymentSummaryLabel">Payment amount</span>
+                                <div class="sales-edit-payment-mode-buttons" role="group" aria-label="Initial payment mode">
+                                    <button type="button" class="sales-edit-payment-mode-btn {% if has_initial_cash_payment %}is-selected{% endif %}"
+                                            aria-pressed="{% if has_initial_cash_payment %}true{% else %}false{% endif %}"
+                                            onclick="selectSalesEditPaymentMode('cash', this)">Cash</button>
+                                    <button type="button" class="sales-edit-payment-mode-btn {% if not has_initial_cash_payment %}is-selected{% endif %}"
+                                            aria-pressed="{% if not has_initial_cash_payment %}true{% else %}false{% endif %}"
+                                            onclick="selectSalesEditPaymentMode('credit', this)">Credit (Pay later)</button>
+                                </div>
+                                <input type="hidden" id="edit_initial_payment_mode" name="initial_payment_mode"
+                                       value="{% if has_initial_cash_payment %}cash{% else %}credit{% endif %}">
+                                <label for="editSalesInitialPaymentAmount">Amount</label>
+                                <input type="number" id="editSalesInitialPaymentAmount" name="initial_payment_amount"
+                                       min="0" step="0.01" value="0.00" readonly aria-label="Initial payment amount">
+                                <small id="editSalesCashDueSummary" class="sales-edit-cash-summary">
+                                    Cash amount is calculated after adjustments.
+                                </small>
+                            </div>
+                        </div>
+                        <small class="sales-edit-ledger-note">
+                            Customer ledger: Sales is <strong>Debit</strong>; receipt, sales return credit note and customer advance are <strong>Credit</strong>.
+                            Refunds are <strong>Debit</strong>. Applying existing credit or advance does not create a duplicate entry.
+                        </small>
+                    </section>
 
                     <div class="products-section">
                         <div class="products-header-edit">
@@ -606,7 +676,7 @@ function openAddSalesPaymentDialog() {
     if (existingDialog) existingDialog.remove();
     
     const today = new Date().toISOString().split('T')[0];
-    const balance = {{ invoice.sales_invoice_total|subtract:invoice.sales_invoice_paid }};
+    const balance = {{ invoice.balance_due }};
     
     const dialogHTML = `
         <div id="addSalesPaymentDialog" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); z-index: 10002; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s ease;">
@@ -620,12 +690,12 @@ function openAddSalesPaymentDialog() {
                         <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
                         <div style="background: linear-gradient(135deg, #e8f5e9, #c8e6c9); padding: 0.9rem; border-radius: 10px; margin-bottom: 1.1rem; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid #27ae60;">
                             <span style="font-weight: 500; color: #2c3e50; font-size: 0.95rem;">Balance Due:</span>
-                            <strong style="color: #27ae60; font-size: 1.35rem; font-weight: 700;">₹${Math.round(balance)}</strong>
+                            <strong style="color: #27ae60; font-size: 1.35rem; font-weight: 700;">₹${balance.toFixed(2)}</strong>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; margin-bottom: 0.9rem;">
                             <div style="display: flex; flex-direction: column;">
                                 <label style="font-weight: 600; margin-bottom: 0.4rem; color: #2c3e50; font-size: 0.85rem;">Amount <span style="color: #e74c3c;">*</span></label>
-                                <input type="number" name="sales_payment_amount" step="0.01" min="0.01" value="${Math.round(balance)}" required autofocus style="padding: 0.7rem; border: 2px solid #ddd; border-radius: 8px; font-size: 0.95rem; transition: border-color 0.2s;" onfocus="this.style.borderColor='#27ae60'" onblur="this.style.borderColor='#ddd'">
+                                <input type="number" name="sales_payment_amount" step="0.01" min="0.01" value="${balance.toFixed(2)}" required autofocus style="padding: 0.7rem; border: 2px solid #ddd; border-radius: 8px; font-size: 0.95rem; transition: border-color 0.2s;" onfocus="this.style.borderColor='#27ae60'" onblur="this.style.borderColor='#ddd'">
                             </div>
                             <div style="display: flex; flex-direction: column;">
                                 <label style="font-weight: 600; margin-bottom: 0.4rem; color: #2c3e50; font-size: 0.85rem;">Date <span style="color: #e74c3c;">*</span></label>
@@ -788,6 +858,141 @@ function updateEditWholeDisc() {
     const wBox = document.getElementById('editSummaryWholeDiscBox');
     if (tBox) tBox.style.display = transport > 0 ? '' : 'none';
     if (wBox) wBox.style.display = discAmt > 0 ? '' : 'none';
+    updateSalesEditSettlementSummary(grandTotal);
+}
+
+function updateSalesEditSettlementSummary(invoiceTotal) {
+    const panel = document.getElementById('salesEditSettlementPanel');
+    if (!panel) return;
+    const total = Math.max(0, Number(invoiceTotal) || 0);
+    const existingPaid = Number(panel.dataset.existingPaid) || 0;
+    const initialCash = Number(panel.dataset.existingInitialCash) || 0;
+    const existingReturnCredit = Number(panel.dataset.existingReturnCredit) || 0;
+    const paidWithoutInitialCash = Math.max(0, existingPaid - initialCash);
+    const balanceBeforeNewAdjustments = Math.max(
+        0,
+        total - paidWithoutInitialCash - existingReturnCredit
+    );
+    const availableCredit = Number(
+        document.getElementById('editAvailableSalesReturnCredit')?.textContent
+    ) || 0;
+    const availableAdvance = Number(
+        document.getElementById('editAvailableCustomerAdvance')?.textContent
+    ) || 0;
+    const applyCredit = document.getElementById('editApplySalesReturnCredit')?.checked;
+    const applyAdvance = document.getElementById('editApplyCustomerAdvance')?.checked;
+    const creditNow = applyCredit
+        ? Math.min(availableCredit, balanceBeforeNewAdjustments)
+        : 0;
+    const advanceNow = applyAdvance
+        ? Math.min(availableAdvance, Math.max(0, balanceBeforeNewAdjustments - creditNow))
+        : 0;
+    const balanceAfter = Math.max(
+        0,
+        balanceBeforeNewAdjustments - creditNow - advanceNow
+    );
+    const setAmount = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value.toFixed(2);
+    };
+    setAmount('editNewSalesReturnCredit', creditNow);
+    setAmount('editRemainingSalesReturnCredit', Math.max(0, availableCredit - creditNow));
+    setAmount('editNewCustomerAdvance', advanceNow);
+    setAmount('editRemainingCustomerAdvance', Math.max(0, availableAdvance - advanceNow));
+    setAmount('editSalesBalanceAfterAdjustments', balanceAfter);
+    const mode = document.getElementById('edit_initial_payment_mode')?.value;
+    const summary = document.getElementById('editSalesCashDueSummary');
+    const paymentAmount = document.getElementById('editSalesInitialPaymentAmount');
+    const cashAmount = mode === 'cash' ? balanceAfter : 0;
+    if (paymentAmount) paymentAmount.value = cashAmount.toFixed(2);
+    const paymentLabel = document.getElementById('editSalesPaymentSummaryLabel');
+    if (paymentLabel) {
+        paymentLabel.textContent = mode === 'cash'
+            ? 'Cash payment amount'
+            : 'Credit (Pay later)';
+    }
+    if (summary) {
+        summary.textContent = mode === 'cash'
+            ? 'Cash amount due after return credit and advance.'
+            : 'No payment recorded now; remaining balance stays on credit.';
+    }
+}
+
+function selectSalesEditPaymentMode(mode, selectedButton) {
+    const paymentMode = document.getElementById('edit_initial_payment_mode');
+    if (!paymentMode) return;
+    paymentMode.value = mode;
+    document.querySelectorAll('.sales-edit-payment-mode-btn').forEach(button => {
+        const selected = button === selectedButton;
+        button.classList.toggle('is-selected', selected);
+        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    paymentMode.dispatchEvent(new Event('change', {bubbles: true}));
+    updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal());
+}
+
+let salesEditAdjustmentRequest = 0;
+
+async function loadSalesEditAdjustments() {
+    const panel = document.getElementById('salesEditSettlementPanel');
+    const customerSelect = document.getElementById('edit_customerid');
+    const returnCheckbox = document.getElementById('editApplySalesReturnCredit');
+    const advanceCheckbox = document.getElementById('editApplyCustomerAdvance');
+    const returnHint = document.getElementById('editSalesReturnCreditHint');
+    const advanceHint = document.getElementById('editCustomerAdvanceHint');
+    if (!panel || !customerSelect || !returnCheckbox || !advanceCheckbox) return;
+
+    const requestId = ++salesEditAdjustmentRequest;
+    const customerId = customerSelect.value;
+    returnCheckbox.checked = false;
+    advanceCheckbox.checked = false;
+    returnCheckbox.disabled = true;
+    advanceCheckbox.disabled = true;
+    document.getElementById('editAvailableSalesReturnCredit').textContent = '0.00';
+    document.getElementById('editAvailableCustomerAdvance').textContent = '0.00';
+    returnHint.textContent = 'Loading credit…';
+    advanceHint.textContent = 'Loading advance…';
+    if (!customerId) {
+        returnHint.textContent = 'Select customer';
+        advanceHint.textContent = 'Select customer';
+        updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal());
+        return;
+    }
+
+    const url = new URL(panel.dataset.url, window.location.origin);
+    url.searchParams.set('customer_id', customerId);
+    try {
+        const response = await fetch(url, {
+            headers: {'X-Requested-With': 'XMLHttpRequest'}
+        });
+        const data = await response.json();
+        if (requestId !== salesEditAdjustmentRequest || customerSelect.value !== customerId) return;
+        if (!response.ok) throw new Error(data.error || 'Unable to load customer adjustments.');
+        const credit = Number(data.available_return_credit);
+        const advance = Number(data.available_customer_advance);
+        if (!Number.isFinite(credit) || credit < 0 ||
+            !Number.isFinite(advance) || advance < 0) {
+            throw new Error('Customer adjustment balance response was invalid.');
+        }
+        document.getElementById('editAvailableSalesReturnCredit').textContent = credit.toFixed(2);
+        document.getElementById('editAvailableCustomerAdvance').textContent = advance.toFixed(2);
+        returnCheckbox.disabled = credit <= 0;
+        advanceCheckbox.disabled = advance <= 0;
+        returnHint.textContent = credit > 0 ? 'Tick to apply return credit.' : 'No return credit available.';
+        advanceHint.textContent = advance > 0 ? 'Tick to apply advance.' : 'No customer advance available.';
+        updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal());
+    } catch (error) {
+        if (requestId !== salesEditAdjustmentRequest) return;
+        returnHint.textContent = error.message || 'Unable to load return credit.';
+        advanceHint.textContent = error.message || 'Unable to load customer advance.';
+        updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal());
+    }
+}
+
+function currentEditSalesInvoiceTotal() {
+    const display = document.getElementById('editGrandTotalDisplay');
+    if (!display) return 0;
+    return Number(display.textContent.replace(/[^\d.-]/g, '')) || 0;
 }
 
 // Init whole disc on load
@@ -801,6 +1006,23 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('editWholeDiscInput').value = existingDisc;
     }
     updateEditWholeDisc();
+    document.getElementById('editApplySalesReturnCredit')?.addEventListener(
+        'change',
+        () => updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal())
+    );
+    document.getElementById('editApplyCustomerAdvance')?.addEventListener(
+        'change',
+        () => updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal())
+    );
+    document.getElementById('edit_initial_payment_mode')?.addEventListener(
+        'change',
+        () => updateSalesEditSettlementSummary(currentEditSalesInvoiceTotal())
+    );
+    document.getElementById('edit_customerid')?.addEventListener(
+        'change',
+        loadSalesEditAdjustments
+    );
+    loadSalesEditAdjustments();
     // Recalculate when transport changes
     const transportField = document.getElementById('edit_transport_charges');
     if (transportField) transportField.addEventListener('input', updateEditWholeDisc);

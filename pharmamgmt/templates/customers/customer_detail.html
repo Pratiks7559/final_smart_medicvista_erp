@@ -105,6 +105,14 @@
                             {{ balance|currency }}
                         </h3>
                     </div>
+                    <div class="customer-detail-stat-item">
+                        <h6 class="customer-detail-stat-label">Available Return Credit</h6>
+                        <h3 class="customer-detail-stat-value">{{ available_return_credit|currency }}</h3>
+                    </div>
+                    <div class="customer-detail-stat-item">
+                        <h6 class="customer-detail-stat-label">Available Advance</h6>
+                        <h3 class="customer-detail-stat-value">{{ available_customer_advance|currency }}</h3>
+                    </div>
                 </div>
             </div>
         </div>

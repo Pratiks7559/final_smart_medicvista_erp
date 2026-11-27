@@ -36,14 +36,14 @@ class UserRegistrationForm(UserCreationForm):
         ('customer', 'Customer'),
     ]
     
-    first_name = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control'}))
-    last_name = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control'}))
+    first_name = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    last_name = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     username = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control'}))
-    email = forms.EmailField(widget=forms.EmailInput(attrs={'class': 'form-control'}))
+    email = forms.EmailField(required=False, widget=forms.EmailInput(attrs={'class': 'form-control'}))
     password1 = forms.CharField(label='Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
     password2 = forms.CharField(label='Confirm Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
-    user_type = forms.ChoiceField(choices=USER_TYPE_CHOICES, widget=forms.Select(attrs={'class': 'form-control'}))
-    user_contact = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control'}))
+    user_type = forms.ChoiceField(required=False, choices=USER_TYPE_CHOICES, widget=forms.Select(attrs={'class': 'form-control'}))
+    user_contact = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     path = forms.ImageField(required=False, widget=forms.FileInput(attrs={'class': 'form-control'}))
     
     class Meta:
@@ -61,7 +61,7 @@ class UserUpdateForm(forms.ModelForm):
     first_name = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     last_name = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     email = forms.EmailField(required=False, widget=forms.EmailInput(attrs={'class': 'form-control'}))
-    user_type = forms.ChoiceField(choices=USER_TYPE_CHOICES, widget=forms.Select(attrs={'class': 'form-control'}))
+    user_type = forms.ChoiceField(required=False, choices=USER_TYPE_CHOICES, widget=forms.Select(attrs={'class': 'form-control'}))
     user_contact = forms.CharField(required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     path = forms.ImageField(required=False, widget=forms.FileInput(attrs={'class': 'form-control'}))
     
@@ -481,6 +481,9 @@ class PurchaseReturnInvoiceForm(forms.ModelForm):
     )
     returnsupplierid = forms.ModelChoiceField(queryset=SupplierMaster.objects.all(), widget=forms.Select(attrs={'class': 'form-control'}))
     return_charges = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), initial=0.0, required=False)
+    whole_discount_amount = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), initial=0.0, required=False)
+    whole_discount_type = forms.ChoiceField(choices=[('flat', 'Flat'), ('percentage', 'Percentage')], initial='percentage', required=False, widget=forms.RadioSelect)
+    total_tax = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), initial=0.0, required=False)
     returninvoice_total = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), initial=0.0)
     
     def clean_returninvoice_date(self):
@@ -506,7 +509,7 @@ class PurchaseReturnInvoiceForm(forms.ModelForm):
     
     class Meta:
         model = ReturnInvoiceMaster
-        fields = ['returninvoiceid', 'returninvoice_date', 'returnsupplierid', 'return_charges', 'returninvoice_total']
+        fields = ['returninvoiceid', 'returninvoice_date', 'returnsupplierid', 'return_charges', 'whole_discount_amount', 'whole_discount_type', 'total_tax', 'returninvoice_total']
 
 class PurchaseReturnForm(forms.ModelForm):
     returnproduct_batch_no = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control'}))
@@ -545,6 +548,7 @@ class PurchaseReturnForm(forms.ModelForm):
     returnproduct_MRP = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
     returnproduct_purchase_rate = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
     returnproduct_quantity = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
+    returnproduct_discount = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), initial=0.0, required=False)
     returnproduct_scheme = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
     returnproduct_charges = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
     return_reason = forms.CharField(required=False, widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}))
@@ -553,7 +557,7 @@ class PurchaseReturnForm(forms.ModelForm):
         model = ReturnPurchaseMaster
         fields = ['returnproductid', 'returnproduct_batch_no', 'returnproduct_expiry', 
                  'returnproduct_MRP', 'returnproduct_purchase_rate', 
-                 'returnproduct_quantity', 'returnproduct_scheme', 'returnproduct_charges',
+                 'returnproduct_quantity', 'returnproduct_discount', 'returnproduct_scheme', 'returnproduct_charges',
                  'return_reason']
         exclude = ['returninvoiceid', 'returnproduct_supplierid', 'returntotal_amount', 'returnpurchase_entry_date']
         
@@ -593,6 +597,36 @@ class SalesReturnInvoiceForm(forms.ModelForm):
         initial=0.0,
         required=False
     )
+    transport_charges = forms.FloatField(
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control',
+            'step': '0.01',
+            'min': '0',
+            'placeholder': 'Enter Transport Charges'
+        }),
+        initial=0.0,
+        required=False
+    )
+    whole_discount_amount = forms.FloatField(
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control',
+            'step': '0.01',
+            'min': '0',
+            'placeholder': 'Whole Discount'
+        }),
+        initial=0.0,
+        required=False
+    )
+    total_tax = forms.FloatField(
+        widget=forms.NumberInput(attrs={
+            'class': 'form-control',
+            'step': '0.01',
+            'min': '0',
+            'placeholder': 'Total Tax'
+        }),
+        initial=0.0,
+        required=False
+    )
     return_sales_invoice_total = forms.FloatField(
         widget=forms.NumberInput(attrs={
             'class': 'form-control',
@@ -608,7 +642,7 @@ class SalesReturnInvoiceForm(forms.ModelForm):
     class Meta:
         model = ReturnSalesInvoiceMaster
         fields = ['return_sales_invoice_no', 'return_sales_invoice_date', 'return_sales_customerid', 
-                 'return_sales_charges', 'return_sales_invoice_total']
+                 'return_sales_charges', 'transport_charges', 'whole_discount_amount', 'total_tax', 'return_sales_invoice_total']
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -637,7 +671,7 @@ class SalesReturnForm(forms.ModelForm):
     return_sale_igst = forms.FloatField(widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}))
     return_reason = forms.CharField(required=False, widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}))
     return_sale_calculation_mode = forms.ChoiceField(
-        choices=[('percentage', 'Percentage'), ('fixed', 'Fixed Amount')],
+        choices=[('percentage', 'Percentage')],
         widget=forms.Select(attrs={'class': 'form-control'}),
         initial='percentage'
     )

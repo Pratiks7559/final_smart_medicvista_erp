@@ -149,7 +149,13 @@
                             {% endif %}
                         </td>
                         <td class="text-right supplier-ledger-amount-debit">&#8377;{{ e.amount|floatformat:2 }}</td>
-                        <td>{{ e.invoice_ref|default:"-" }}</td>
+                        <td>
+                            {% if e.invoice_obj %}
+                                <a href="{% url 'invoice_detail' e.invoice_obj.pk %}" class="supplier-ledger-invoice-link">{{ e.invoice_ref }}</a>
+                            {% else %}
+                                {{ e.invoice_ref|default:"-" }}
+                            {% endif %}
+                        </td>
                         <td style="color:#555;font-size:.82rem;">{{ e.narration }}</td>
                     </tr>
                     {% endfor %}
@@ -169,7 +175,7 @@
                         <th>Date</th>
                         <th>Type</th>
                         <th>Invoice No</th>
-                        <th class="text-right">Debit (Paid)</th>
+                        <th class="text-right">Debit (Payment / Purchase Return / Refund / Advance)</th>
                         <th class="text-right">Credit (Purchase)</th>
                         <th class="text-right">Balance</th>
                     </tr>
@@ -185,20 +191,16 @@
                         <tr>
                             <td>{{ trans.date|date:"d-m-Y" }}</td>
                             <td>
-                                <span class="supplier-ledger-type-badge {% if trans.type == 'Purchase Invoice' %}supplier-ledger-type-purchase{% elif trans.type == 'Payment' %}supplier-ledger-type-payment{% elif trans.type == 'Advance In' %}supplier-ledger-type-advance-in{% elif trans.type == 'Advance Adjusted' %}supplier-ledger-type-advance-adj{% else %}supplier-ledger-type-other{% endif %}">
+                                <span class="supplier-ledger-type-badge {% if trans.type == 'Purchase Invoice' %}supplier-ledger-type-purchase{% elif trans.type == 'Payment' %}supplier-ledger-type-payment{% elif trans.type == 'Purchase Return' or trans.type == 'Purchase Return Debit Note' or trans.type == 'Purchase Return Credit Note' or trans.type == 'Purchase Return Refund' %}supplier-ledger-type-return{% elif trans.type == 'Advance In' %}supplier-ledger-type-advance-in{% elif trans.type == 'Advance Applied' %}supplier-ledger-type-advance-adj{% else %}supplier-ledger-type-other{% endif %}">
                                     {{ trans.type }}
                                 </span>
                             </td>
                             <td>
-                                {% if trans.type == 'Purchase Invoice' and trans.invoice_obj %}
+                                {% if trans.invoice_obj %}
                                     <a href="{% url 'invoice_detail' trans.invoice_obj.pk %}" class="supplier-ledger-invoice-link">
                                         {{ trans.reference }}
                                     </a>
-                                {% elif trans.type == 'Payment' and trans.invoice_obj %}
-                                    <a href="{% url 'invoice_detail' trans.invoice_obj.pk %}" class="supplier-ledger-invoice-link">
-                                        {{ trans.reference }}
-                                    </a>
-                                {% elif trans.type == 'Purchase Return' and trans.return_obj %}
+                                {% elif trans.return_obj %}
                                     <a href="{% url 'purchase_return_detail' trans.return_obj.pk %}" class="supplier-ledger-invoice-link">
                                         {{ trans.reference }}
                                     </a>
@@ -273,8 +275,8 @@
                 <th style="width: 10%;">Date</th>
                 <th style="width: 15%;">Type</th>
                 <th style="width: 18%;">Invoice</th>
-                <th style="width: 19%;">Paid</th>
-                <th style="width: 19%;">Purchase</th>
+                <th style="width: 19%;">Debit (Payment / Purchase Return / Refund / Advance)</th>
+                <th style="width: 19%;">Credit (Purchase)</th>
                 <th style="width: 19%;">Balance</th>
             </tr>
         </thead>
@@ -289,7 +291,15 @@
                 <tr>
                     <td class="text-center">{{ trans.date|date:"d-m-Y" }}</td>
                     <td>{{ trans.type }}</td>
-                    <td>{{ trans.reference }}</td>
+                    <td>
+                        {% if trans.invoice_obj %}
+                            <a href="{% url 'invoice_detail' trans.invoice_obj.pk %}">{{ trans.reference }}</a>
+                        {% elif trans.return_obj %}
+                            <a href="{% url 'purchase_return_detail' trans.return_obj.pk %}">{{ trans.reference }}</a>
+                        {% else %}
+                            {{ trans.reference }}
+                        {% endif %}
+                    </td>
                     <td class="text-right">
                         {% if trans.debit > 0 %}₹{{ trans.debit|floatformat:2 }}{% else %}-{% endif %}
                     </td>

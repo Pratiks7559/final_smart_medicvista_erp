@@ -48,6 +48,33 @@
 .ledger-card-balance-due{background:linear-gradient(135deg,#dc2626,#b91c1c)}
 .ledger-card-balance-credit{background:linear-gradient(135deg,#0284c7,#0369a1)}
 
+/* Customer advance balance and activity */
+.customer-advance-card{margin:0 0 1rem;background:#fff;border:1px solid #d1fae5;border-radius:var(--ld-radius);box-shadow:0 3px 12px rgba(5,150,105,.08);overflow:hidden}
+.customer-advance-header{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:1rem 1.15rem;background:linear-gradient(110deg,#f0fdf4 0%,#ecfdf5 58%,#f0fdfa 100%);border-bottom:1px solid #d1fae5}
+.customer-advance-heading{display:flex;align-items:center;gap:.75rem;min-width:0}
+.customer-advance-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#059669,#047857);color:#fff;font-size:1.05rem;box-shadow:0 4px 10px rgba(5,150,105,.2)}
+.customer-advance-heading h4{margin:0;color:#14532d;font-size:1rem;font-weight:750;letter-spacing:.01em}
+.customer-advance-heading p{margin:.2rem 0 0;color:#64748b;font-size:.78rem}
+.customer-advance-balance{display:flex;align-items:flex-end;flex-direction:column;gap:.12rem;padding:.45rem .8rem;border:1px solid #a7f3d0;border-radius:10px;background:rgba(255,255,255,.82);white-space:nowrap}
+.customer-advance-balance span{color:#64748b;font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.customer-advance-balance strong{color:#047857;font-size:1.28rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.customer-advance-table-wrap{overflow-x:auto}
+.customer-advance-table{width:100%;min-width:620px;border-collapse:collapse;font-size:.82rem}
+.customer-advance-table thead{background:#f8fafc}
+.customer-advance-table th{padding:.62rem .85rem;color:#64748b;text-align:left;border-bottom:1px solid #e2e8f0;font-size:.67rem;font-weight:750;text-transform:uppercase;letter-spacing:.055em;white-space:nowrap}
+.customer-advance-table th.text-right{text-align:right}
+.customer-advance-table td{padding:.65rem .85rem;color:#334155;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.customer-advance-table tbody tr:hover{background:#f8fffb}
+.customer-advance-table tbody tr:last-child td{border-bottom:0}
+.customer-advance-table .customer-advance-amount{text-align:right;color:#047857;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.customer-advance-reference{font-weight:650;color:#475569;white-space:nowrap}
+.customer-advance-narration{min-width:180px;color:#64748b;font-size:.78rem}
+.customer-advance-badge{display:inline-flex;align-items:center;gap:.3rem;padding:.22rem .55rem;border-radius:999px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.customer-advance-badge-in{background:#dcfce7;color:#15803d}
+.customer-advance-badge-adjusted{background:#fff7ed;color:#c2410c}
+.customer-advance-empty{display:flex;align-items:center;gap:.5rem;padding:.9rem 1rem;color:#64748b;font-size:.82rem}
+.customer-advance-empty i{color:#059669}
+
 /* Table card */
 .ledger-table-card{background:var(--ld-card);border-radius:var(--ld-radius);box-shadow:var(--ld-shadow);overflow:hidden;border:1px solid var(--ld-border)}
 .ledger-table-wrapper{overflow-x:auto}
@@ -66,6 +93,7 @@
 .ledger-type-badge{padding:.2rem .55rem;border-radius:20px;font-size:.7rem;font-weight:600;display:inline-block}
 .ledger-type-sales{background:#eef2ff;color:#4f46e5}
 .ledger-type-payment{background:#f0fdf4;color:#059669}
+.ledger-type-return{background:#fff1f2;color:#be123c}
 .ledger-type-other{background:#fffbeb;color:#d97706}
 
 /* Amounts */
@@ -85,6 +113,11 @@
 /* Responsive */
 @media(max-width:768px){
   .ledger-summary-grid,.ledger-summary-grid-four{grid-template-columns:1fr}
+  .customer-advance-header{align-items:flex-start;padding:.85rem}
+  .customer-advance-icon{width:38px;height:38px;flex-basis:38px}
+  .customer-advance-balance{padding:.4rem .6rem}
+  .customer-advance-balance strong{font-size:1.1rem}
+  .customer-advance-table{min-width:580px}
   .ledger-period-note{align-items:flex-start;flex-direction:column}
   .ledger-period-note span{margin-left:0}
   .ledger-header-content{flex-direction:column;align-items:stretch}
@@ -98,7 +131,8 @@
   body{background:#fff!important;margin:0;padding:0}
   @page{size:A4;margin:10mm}
   .ledger-container{margin:0;padding:5mm;background:#fff}
-  .ledger-header-card,.ledger-filter-card,.ledger-summary-grid,.ledger-table-card{box-shadow:none}
+  .ledger-header-card,.ledger-filter-card,.ledger-summary-grid,.ledger-table-card,.customer-advance-card{box-shadow:none}
+  .customer-advance-table-wrap{overflow:visible}
   .ledger-table thead{display:table-header-group}
   .ledger-table tfoot{display:table-footer-group}
 }

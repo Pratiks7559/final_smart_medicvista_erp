@@ -136,11 +136,29 @@ class InvoiceMaster(models.Model):
     
     @property
     def balance_due(self):
-        return self.invoice_total - self.invoice_paid
+        return max(
+            0,
+            self.invoice_total - self.invoice_paid - self.return_credit_adjusted,
+        )
+
+    @property
+    def return_credit_adjusted(self):
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get(
+            'applied_return_credits'
+        )
+        if prefetched is not None:
+            return sum(adjustment.amount for adjustment in prefetched)
+        return self.applied_return_credits.aggregate(
+            total=models.Sum('amount')
+        )['total'] or 0
 
 class InvoicePaid(models.Model):
     payment_id=models.BigAutoField(primary_key=True, auto_created=True)
     ip_invoiceid=models.ForeignKey(InvoiceMaster, on_delete=models.CASCADE)
+    supplier_advance=models.ForeignKey(
+        'SupplierAdvance', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='applications',
+    )
     payment_date=models.DateField(null=False, blank=False, default=timezone.now)
     payment_amount=models.FloatField()
     payment_mode=models.CharField(max_length=30, null=True)
@@ -236,8 +254,29 @@ class SalesInvoiceMaster(models.Model):
         pass
     
     @property
+    def return_credit_adjusted(self):
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get(
+            'applied_return_credits'
+        )
+        return (
+            sum(adjustment.amount for adjustment in prefetched)
+            if prefetched is not None
+            else self.applied_return_credits.aggregate(
+                total=models.Sum('amount')
+            )['total'] or 0
+        )
+
+    @property
     def balance_due(self):
-        return self.sales_invoice_total - self.sales_invoice_paid
+        return_credit = self.return_credit_adjusted
+        return max(0, self.sales_invoice_total - self.sales_invoice_paid - return_credit)
+
+    @property
+    def settled_amount(self):
+        return min(
+            self.sales_invoice_total,
+            self.sales_invoice_paid + self.return_credit_adjusted,
+        )
 
 class SalesMaster(models.Model):
     id = models.BigAutoField(primary_key=True, auto_created=True)
@@ -271,6 +310,13 @@ class SalesMaster(models.Model):
 class SalesInvoicePaid(models.Model):
     sales_payment_id=models.BigAutoField(primary_key=True, auto_created=True)
     sales_ip_invoice_no=models.ForeignKey(SalesInvoiceMaster, on_delete=models.CASCADE)
+    customer_advance=models.ForeignKey(
+        'CustomerAdvance',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='applications',
+    )
     sales_payment_date=models.DateField(default=timezone.now)
     sales_payment_amount=models.FloatField()
     sales_payment_mode=models.CharField(max_length=30, default='NA')
@@ -278,6 +324,34 @@ class SalesInvoicePaid(models.Model):
     
     def __str__(self):
         return f"Payment of {self.sales_payment_amount} for Sales Invoice #{self.sales_ip_invoice_no.sales_invoice_no}"
+
+
+class SalesReturnCreditAdjustment(models.Model):
+    sales_invoice = models.ForeignKey(
+        SalesInvoiceMaster,
+        on_delete=models.CASCADE,
+        related_name='applied_return_credits',
+    )
+    return_invoice = models.ForeignKey(
+        'ReturnSalesInvoiceMaster',
+        on_delete=models.CASCADE,
+        related_name='credit_adjustments',
+    )
+    amount = models.FloatField()
+    adjustment_date = models.DateField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sales_invoice', 'return_invoice'],
+                name='unique_sales_return_credit_per_invoice',
+            ),
+            models.CheckConstraint(
+                check=models.Q(amount__gt=0),
+                name='sales_return_credit_adjustment_positive',
+            ),
+        ]
+
 
 class ProductRateMaster(models.Model):
     rate_productid=models.ForeignKey(ProductMaster, on_delete=models.CASCADE)
@@ -290,23 +364,94 @@ class ProductRateMaster(models.Model):
         return f"Rates for {self.rate_productid.product_name} as of {self.rate_date}"
 
 class ReturnInvoiceMaster(models.Model):
+    WHOLE_DISCOUNT_CHOICES = [
+        ('flat', 'Flat'),
+        ('percentage', 'Percentage'),
+    ]
+
     returninvoiceid=models.CharField(primary_key=True, max_length=20)
     returninvoice_date=models.DateField(null=False, blank=False, default=timezone.now)
     returnsupplierid=models.ForeignKey(SupplierMaster, on_delete=models.CASCADE)
     return_charges=models.FloatField(default=0)
+    whole_discount_amount=models.FloatField(default=0.0)
+    whole_discount_type=models.CharField(max_length=20, choices=WHOLE_DISCOUNT_CHOICES, default='percentage')
+    total_tax=models.FloatField(null=True, blank=True, default=0.0)
     returninvoice_total=models.FloatField(null=False, blank=False)
     returninvoice_paid=models.FloatField(null=False, blank=False, default=0)
-    
+    credit_note_issued=models.BooleanField(default=True)
+   
     def __str__(self):
         return f"Return Invoice #{self.returninvoiceid} - {self.returnsupplierid.supplier_name}"
     
     @property
     def balance_due(self):
-        return self.returninvoice_total - self.returninvoice_paid
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get(
+            'credit_adjustments'
+        )
+        adjusted = (
+            sum(adjustment.amount for adjustment in prefetched)
+            if prefetched is not None
+            else self.credit_adjustments.aggregate(
+                total=models.Sum('amount')
+            )['total'] or 0
+        )
+        return max(0, self.returninvoice_total - self.refund_received - adjusted)
+
+    @property
+    def refund_received(self):
+        prefetched_payments = getattr(self, '_prefetched_objects_cache', {}).get(
+            'return_payments'
+        )
+        recorded_refunds = (
+            sum(payment.pr_payment_amount for payment in prefetched_payments)
+            if prefetched_payments is not None
+            else self.return_payments.aggregate(
+                total=models.Sum('pr_payment_amount')
+            )['total'] or 0
+        )
+        return max(self.returninvoice_paid, recorded_refunds)
+
+    @property
+    def credit_note_amount(self):
+        if not self.credit_note_issued:
+            return 0
+        return max(0, self.returninvoice_total - self.refund_received)
+
+    @property
+    def payment_status(self):
+        if self.refund_received >= self.returninvoice_total:
+            return 'Received'
+        prefetched_adjustments = getattr(self, '_prefetched_objects_cache', {}).get(
+            'credit_adjustments'
+        )
+        adjusted = (
+            sum(adjustment.amount for adjustment in prefetched_adjustments)
+            if prefetched_adjustments is not None
+            else self.credit_adjustments.aggregate(
+                total=models.Sum('amount')
+            )['total'] or 0
+        )
+        if self.refund_received > 0:
+            if not self.credit_note_issued:
+                return 'Partially Received'
+            if adjusted > 0:
+                return 'Partially Received / Partially Adjusted'
+            return 'Partially Received / Credit Available'
+        if not self.credit_note_issued:
+            return 'Pending'
+        if self.balance_due <= 0.01:
+            return 'Adjusted'
+        if adjusted > 0:
+            return 'Partially Adjusted'
+        return 'Credit Note Issued'
 
 class PurchaseReturnInvoicePaid(models.Model):
     pr_payment_id=models.BigAutoField(primary_key=True, auto_created=True)
-    pr_ip_returninvoiceid=models.ForeignKey(ReturnInvoiceMaster, on_delete=models.CASCADE)
+    pr_ip_returninvoiceid=models.ForeignKey(
+        ReturnInvoiceMaster,
+        on_delete=models.CASCADE,
+        related_name='return_payments',
+    )
     pr_payment_date=models.DateField(null=False, blank=False, default=timezone.now)
     pr_payment_amount=models.FloatField()
     pr_payment_mode=models.CharField(max_length=30, null=True)
@@ -314,6 +459,41 @@ class PurchaseReturnInvoicePaid(models.Model):
     
     def __str__(self):
         return f"Return Payment of {self.pr_payment_amount} for Return Invoice #{self.pr_ip_returninvoiceid.returninvoiceid}"
+
+
+class ReturnCreditAdjustment(models.Model):
+    purchase_invoice = models.ForeignKey(
+        InvoiceMaster,
+        on_delete=models.CASCADE,
+        related_name='applied_return_credits',
+    )
+    return_invoice = models.ForeignKey(
+        ReturnInvoiceMaster,
+        on_delete=models.CASCADE,
+        related_name='credit_adjustments',
+    )
+    amount = models.FloatField()
+    adjustment_date = models.DateField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['purchase_invoice', 'return_invoice'],
+                name='unique_return_credit_per_purchase_invoice',
+            ),
+            models.CheckConstraint(
+                check=models.Q(amount__gt=0),
+                name='return_credit_adjustment_amount_positive',
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"Return credit {self.amount} from "
+            f"{self.return_invoice_id} applied to "
+            f"{self.purchase_invoice.invoice_no}"
+        )
+
 
 class ReturnPurchaseMaster(models.Model):
     returnpurchaseid=models.BigAutoField(primary_key=True, auto_created=True)
@@ -325,6 +505,7 @@ class ReturnPurchaseMaster(models.Model):
     returnproduct_MRP=models.FloatField(default=0.0)  
     returnproduct_purchase_rate=models.FloatField()  
     returnproduct_quantity=models.FloatField()
+    returnproduct_discount=models.FloatField(default=0.0, help_text='Percentage discount applied on the returned item')
     returnproduct_free_qty=models.FloatField(default=0.0, help_text='Free quantity returned')
     returnproduct_cgst=models.FloatField(default=2.5)
     returnproduct_sgst=models.FloatField(default=2.5)
@@ -336,14 +517,23 @@ class ReturnPurchaseMaster(models.Model):
         return f"Return: {self.returnproductid.product_name} - {self.returnproduct_batch_no} - {self.returnproduct_quantity}"
 
 class ReturnSalesInvoiceMaster(models.Model):
+    WHOLE_DISCOUNT_CHOICES = [
+        ('flat', 'Flat'),
+        ('percentage', 'Percentage'),
+    ]
+
     return_sales_invoice_no=models.CharField(primary_key=True, max_length=20)
     return_sales_invoice_date=models.DateField(null=False, blank=False)
     return_sales_customerid=models.ForeignKey(CustomerMaster, on_delete=models.CASCADE)
     return_sales_charges=models.FloatField(default=0)
     transport_charges=models.FloatField(default=0)
+    whole_discount_amount=models.FloatField(default=0.0)
+    whole_discount_type=models.CharField(max_length=20, choices=WHOLE_DISCOUNT_CHOICES, default='percentage')
+    total_tax=models.FloatField(null=True, blank=True, default=0.0)
     sales_invoice_no = models.ForeignKey(SalesMaster, on_delete=models.CASCADE, related_name='returns',null=True)
     return_sales_invoice_total=models.FloatField(null=False, blank=False)
     return_sales_invoice_paid=models.FloatField(null=False, blank=False, default=0)
+    credit_note_issued=models.BooleanField(default=True)
     created_at=models.DateTimeField(default=timezone.now)
     
     def __str__(self):
@@ -351,11 +541,65 @@ class ReturnSalesInvoiceMaster(models.Model):
     
     @property
     def balance_due(self):
-        return self.return_sales_invoice_total - self.return_sales_invoice_paid
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get(
+            'credit_adjustments'
+        )
+        adjusted = (
+            sum(adjustment.amount for adjustment in prefetched)
+            if prefetched is not None
+            else self.credit_adjustments.aggregate(
+                total=models.Sum('amount')
+            )['total'] or 0
+        )
+        return max(
+            0,
+            self.return_sales_invoice_total - self.refund_paid - adjusted,
+        )
+
+    @property
+    def refund_paid(self):
+        prefetched = getattr(self, '_prefetched_objects_cache', {}).get(
+            'return_sales_payments'
+        )
+        recorded = (
+            sum(payment.return_sales_payment_amount for payment in prefetched)
+            if prefetched is not None
+            else self.return_sales_payments.aggregate(
+                total=models.Sum('return_sales_payment_amount')
+            )['total'] or 0
+        )
+        return max(self.return_sales_invoice_paid, recorded)
+
+    @property
+    def available_credit(self):
+        if not self.credit_note_issued:
+            return 0
+        return self.balance_due
+
+    @property
+    def payment_status(self):
+        if self.balance_due <= 0.01:
+            if self.refund_paid > 0 and self.credit_note_issued:
+                return 'Settled'
+            if self.refund_paid > 0:
+                return 'Refunded'
+            if self.credit_note_issued:
+                return 'Adjusted'
+        if self.refund_paid > 0 and self.credit_note_issued:
+            return 'Partially Refunded / Credit Available'
+        if self.refund_paid > 0:
+            return 'Partially Refunded'
+        if self.credit_note_issued:
+            return 'Credit Available'
+        return 'Pending'
 
 class ReturnSalesInvoicePaid(models.Model):
     return_sales_payment_id=models.BigAutoField(primary_key=True, auto_created=True)
-    return_sales_ip_invoice_no=models.ForeignKey(ReturnSalesInvoiceMaster, on_delete=models.CASCADE)
+    return_sales_ip_invoice_no=models.ForeignKey(
+        ReturnSalesInvoiceMaster,
+        on_delete=models.CASCADE,
+        related_name='return_sales_payments',
+    )
     return_sales_payment_date=models.DateTimeField(default=timezone.now)
     return_sales_payment_amount=models.FloatField()
     return_sales_payment_mode=models.CharField(max_length=30, default='NA')
@@ -392,7 +636,7 @@ class ReturnSalesMaster(models.Model):
     return_sale_total_amount=models.FloatField(default=0.0)
     return_reason=models.CharField(max_length=200, blank=True, null=True, choices=RETURN_REASON_CHOICES)
     return_sale_entry_date=models.DateTimeField(default=timezone.now)
-    return_sale_calculation_mode=models.CharField(max_length=20, default='percentage', choices=[('percentage', 'Percentage'), ('fixed', 'Fixed Amount')])
+    return_sale_calculation_mode=models.CharField(max_length=20, default='percentage', choices=[('percentage', 'Percentage')])
     
     def __str__(self):
         return f"Sales Return: {self.return_product_name} - {self.return_product_batch_no} - {self.return_sale_quantity}"
@@ -419,6 +663,10 @@ class SaleRateMaster(models.Model):
 class SupplierAdvance(models.Model):
     advance_id = models.BigAutoField(primary_key=True, auto_created=True)
     supplier = models.ForeignKey(SupplierMaster, on_delete=models.CASCADE, related_name='advances')
+    origin_invoice = models.ForeignKey(
+        InvoiceMaster, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='supplier_advances',
+    )
     amount = models.FloatField(help_text='Remaining advance balance')
     payment_date = models.DateField(default=timezone.now)
     payment_mode = models.CharField(max_length=50, default='cash')
@@ -458,7 +706,19 @@ class AdvanceLedger(models.Model):
     ledger_id = models.BigAutoField(primary_key=True, auto_created=True)
     party_type = models.CharField(max_length=10, choices=PARTY_TYPES)
     supplier = models.ForeignKey(SupplierMaster, on_delete=models.CASCADE, null=True, blank=True)
+    supplier_advance = models.ForeignKey(
+        SupplierAdvance, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ledger_entries',
+    )
+    invoice_payment = models.ForeignKey(
+        InvoicePaid, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='advance_ledger_entries',
+    )
     customer = models.ForeignKey(CustomerMaster, on_delete=models.CASCADE, null=True, blank=True)
+    customer_advance = models.ForeignKey(
+        CustomerAdvance, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='ledger_entries',
+    )
     entry_type = models.CharField(max_length=20, choices=ENTRY_TYPES)
     amount = models.FloatField()
     entry_date = models.DateField(default=timezone.now)
