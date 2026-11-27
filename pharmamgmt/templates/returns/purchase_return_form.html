@@ -1081,7 +1081,7 @@ function createReturnBatchModal(batches, rowIndex) {
                                         <span>Stock: ${batch.stock}</span>
                                         <span style=\"color: #28a745; font-weight: 600;\">Free: ${batch.free_qty || 0}</span>
                                         <span>MRP: ₹${batch.mrp}</span>
-                                        <span style="color:#2563eb;font-weight:600;">Rate A: ₹${batch.rate_a || batch.purchase_rate || batch.mrp}</span>
+                                        <span style="color:#2563eb;font-weight:600;">Purchase Rate: ₹${batch.purchase_rate ?? '-'}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1154,7 +1154,7 @@ function selectReturnBatch(batchNo, rowIndex, batchData) {
         row.querySelector('.batch-no').value = batchNo;
         row.querySelector('.expiry').value = batchData.expiry;
         row.querySelector('.mrp').value = batchData.mrp;
-        row.querySelector('.return-rate').value = batchData.purchase_rate || batchData.mrp;
+        row.querySelector('.return-rate').value = batchData.purchase_rate ?? '';
           row.querySelector('.return-free-qty').value = batchData.free_qty || '0';
         
         // Show available stock

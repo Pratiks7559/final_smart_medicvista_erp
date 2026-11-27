@@ -2411,6 +2411,48 @@ class PurchaseReturnDateTests(SimpleTestCase):
         self.assertEqual(render.call_args.args[2]['fy_end'], '2025-03-31')
 
 
+class PurchaseReturnBatchRateTests(SimpleTestCase):
+    def test_batch_selector_returns_purchase_rate_for_purchase_and_challan_batches(self):
+        request = RequestFactory().get(
+            '/api/product-batch-selector/',
+            {'product_id': '1'},
+        )
+        request.user = MagicMock(is_authenticated=True)
+        product = MagicMock(product_packing='10 tablets')
+        purchase_rows = [{
+            'product_batch_no': 'PUR-1',
+            'product_expiry': '12-2027',
+            'product_MRP': 25,
+            'product_actual_rate': 12.5,
+            'product_free_qty': 0,
+            'product_packing': '10 tablets',
+        }]
+        challan_rows = [{
+            'product_batch_no': 'CH-1',
+            'product_expiry': '01-2028',
+            'product_mrp': 30,
+            'product_purchase_rate': 15,
+            'product_packing': '10 tablets',
+        }]
+        purchase_queryset = MagicMock()
+        purchase_queryset.values.return_value.distinct.return_value = purchase_rows
+        challan_queryset = MagicMock()
+        challan_queryset.values.return_value.distinct.return_value = challan_rows
+
+        with patch.object(views.ProductMaster.objects, 'get', return_value=product), \
+             patch.object(views.PurchaseMaster.objects, 'filter', return_value=purchase_queryset), \
+             patch.object(views.SupplierChallanMaster.objects, 'filter', return_value=challan_queryset), \
+             patch.object(views.SaleRateMaster.objects, 'get', side_effect=views.SaleRateMaster.DoesNotExist), \
+             patch.object(views, 'get_batch_stock_status', return_value=(5, 0, True)):
+            response = views.get_product_batch_selector.__wrapped__(request)
+
+        batches = json.loads(response.content)['batches']
+        self.assertEqual(
+            {batch['batch_no']: batch['purchase_rate'] for batch in batches},
+            {'PUR-1': 12.5, 'CH-1': 15.0},
+        )
+
+
 class ReturnSettlementEditApiTests(TestCase):
     def setUp(self):
         self.supplier = models.SupplierMaster.objects.create(

@@ -11053,7 +11053,14 @@ def get_product_batch_selector(request):
         purchase_qs = PurchaseMaster.objects.filter(productid=product_id)
         if filter_date:
             purchase_qs = purchase_qs.filter(product_invoiceid__invoice_date__lte=filter_date)
-        purchase_batches = purchase_qs.values('product_batch_no', 'product_expiry', 'product_MRP', 'product_free_qty', 'product_packing').distinct()
+        purchase_batches = purchase_qs.values(
+            'product_batch_no',
+            'product_expiry',
+            'product_MRP',
+            'product_actual_rate',
+            'product_free_qty',
+            'product_packing',
+        ).distinct()
         
         for batch in purchase_batches:
             batch_no = batch['product_batch_no']
@@ -11071,6 +11078,7 @@ def get_product_batch_selector(request):
                 'batch_no': batch_no,
                 'expiry': expiry_display,
                 'mrp': float(batch['product_MRP'] or 0),
+                'purchase_rate': float(batch['product_actual_rate'] or 0),
                 'packing': batch.get('product_packing') or product.product_packing or '',
                 'stock': batch_quantity,
                 'free_qty': batch_free_qty,
@@ -11082,7 +11090,13 @@ def get_product_batch_selector(request):
         challan_qs = SupplierChallanMaster.objects.filter(product_id=product_id)
         if filter_date:
             challan_qs = challan_qs.filter(product_challan_id__challan_date__lte=filter_date)
-        challan_batches = challan_qs.values('product_batch_no', 'product_expiry', 'product_mrp', 'product_packing').distinct()
+        challan_batches = challan_qs.values(
+            'product_batch_no',
+            'product_expiry',
+            'product_mrp',
+            'product_purchase_rate',
+            'product_packing',
+        ).distinct()
         
         for batch in challan_batches:
             batch_no = batch['product_batch_no']
@@ -11103,6 +11117,7 @@ def get_product_batch_selector(request):
                 'batch_no': batch_no,
                 'expiry': expiry_display,
                 'mrp': float(batch['product_mrp'] or 0),
+                'purchase_rate': float(batch['product_purchase_rate'] or 0),
                 'packing': batch.get('product_packing') or product.product_packing or '',
                 'stock': batch_quantity,
                 'free_qty': batch_free_qty,
