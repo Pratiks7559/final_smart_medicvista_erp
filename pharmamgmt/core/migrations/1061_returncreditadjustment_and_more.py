@@ -4,6 +4,8 @@ from django.db import migrations, models
 import django.db.models.deletion
 import django.utils.timezone
 
+from ._helpers import AddConstraintIfMissing, CreateModelIfMissing
+
 
 class Migration(migrations.Migration):
 
@@ -12,7 +14,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.CreateModel(
+        CreateModelIfMissing(
             name='ReturnCreditAdjustment',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
@@ -22,11 +24,11 @@ class Migration(migrations.Migration):
                 ('return_invoice', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='credit_adjustments', to='core.returninvoicemaster')),
             ],
         ),
-        migrations.AddConstraint(
+        AddConstraintIfMissing(
             model_name='returncreditadjustment',
             constraint=models.UniqueConstraint(fields=('purchase_invoice', 'return_invoice'), name='unique_return_credit_per_purchase_invoice'),
         ),
-        migrations.AddConstraint(
+        AddConstraintIfMissing(
             model_name='returncreditadjustment',
             constraint=models.CheckConstraint(check=models.Q(('amount__gt', 0)), name='return_credit_adjustment_amount_positive'),
         ),

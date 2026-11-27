@@ -82,7 +82,7 @@ TEMPLATES = [
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('DB_NAME', 'pharma_db'),
+        'NAME': os.getenv('DB_NAME', 'pharma_db_final'),
         'USER': os.getenv('DB_USER', 'root'),
         'PASSWORD': os.getenv('DB_PASSWORD', 'Pratik@123'),
         'HOST': os.getenv('DB_HOST', 'localhost'),
@@ -97,6 +97,24 @@ DATABASES = {
         },
     }
 }
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': os.getenv('DB_NAME', 'pharma_db_final'),
+#         'USER': os.getenv('DB_USER', 'medicvista'),
+#         'PASSWORD': os.getenv('DB_PASSWORD', 'Medicvista@2026'),
+#         'HOST': os.getenv('DB_HOST', 'localhost'),
+#         'PORT': os.getenv('DB_PORT', '3306'),
+#         'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+#         'OPTIONS': {
+#             'charset': 'utf8mb4',
+#             'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+#             'connect_timeout': 60,
+#             'read_timeout': 60,
+#             'write_timeout': 60,
+#         },
+#     }
+# }
 
 # ============================================================
 # STATIC FILES
